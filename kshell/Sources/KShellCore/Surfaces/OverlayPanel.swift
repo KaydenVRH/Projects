@@ -307,6 +307,32 @@ public final class OverlayPanel: NSPanel {
     public override var canBecomeKey: Bool { true }
     public override var canBecomeMain: Bool { false }
 
+    /// A key that went all the way up the responder chain unclaimed.
+    ///
+    /// That is the panel's content without the keyboard: the hosting view lost
+    /// first responder, or SwiftUI's focus never landed. AppKit would beep, and
+    /// keep beeping at every key until the panel closed. Instead give the
+    /// hosting view the keyboard, ask the content to focus itself, and deliver
+    /// the key again once it has — once, so a key nothing binds still beeps.
+    private var retried: NSEvent?
+
+    public override func noResponder(for eventSelector: Selector) {
+        guard eventSelector == #selector(NSResponder.keyDown(with:)), takesKeyboard, isShown,
+              let host, let event = NSApp.currentEvent, event.type == .keyDown,
+              retried !== event else {
+            super.noResponder(for: eventSelector)
+            return
+        }
+        retried = event
+        if firstResponder !== host { makeFirstResponder(host) }
+        NotificationCenter.default.post(name: .kshellPanelRefocus, object: self)
+        // SwiftUI applies the focus on its next update.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in
+            guard let self, self.isShown, self.isKeyWindow else { return }
+            self.sendEvent(event)
+        }
+    }
+
     public override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
         frameRect
     }

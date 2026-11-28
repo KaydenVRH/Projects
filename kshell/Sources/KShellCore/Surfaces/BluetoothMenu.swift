@@ -112,7 +112,7 @@ struct BluetoothMenuView: View {
             controller.refresh()
             refocus()
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+        .onPanelKey {
             refocus()
         }
         .onChange(of: devices.count) { _, _ in

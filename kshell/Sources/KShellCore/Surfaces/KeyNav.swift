@@ -36,6 +36,23 @@ struct VimListKeys: ViewModifier {
     }
 }
 
+extension Notification.Name {
+    /// A panel caught a key that nothing in it took: whatever its content
+    /// focuses for the keyboard should take focus again.
+    static let kshellPanelRefocus = Notification.Name("kshell.panelRefocus")
+}
+
+extension View {
+    /// Run `action` whenever the panel's window becomes key, or the panel asks
+    /// for its focus back after a key went unclaimed. A view keeps the keyboard
+    /// with `@FocusState`, and SwiftUI drops that silently — set before the
+    /// window was key, or lost while it opened — leaving every key to beep.
+    func onPanelKey(_ action: @escaping () -> Void) -> some View {
+        onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in action() }
+            .onReceive(NotificationCenter.default.publisher(for: .kshellPanelRefocus)) { _ in action() }
+    }
+}
+
 extension KeyPress.Phases {
     /// The first press and the repeats that follow while the key is held, for
     /// keys that walk something and should keep walking.

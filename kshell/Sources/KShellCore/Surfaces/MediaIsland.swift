@@ -484,7 +484,7 @@ struct MediaIslandView: View {
             loadArtwork(state.artworkPath)
             refocus()
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+        .onPanelKey {
             refocus()
         }
         .onChange(of: state) { _, new in loadArtwork(new.artworkPath) }

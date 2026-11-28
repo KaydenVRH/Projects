@@ -118,7 +118,7 @@ struct LauncherView: View {
             withAnimation(.kSelect) { selected = 0 }
         }
         .onAppear { refocus() }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+        .onPanelKey {
             refocus()
         }
     }

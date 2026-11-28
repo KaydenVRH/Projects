@@ -145,7 +145,7 @@ struct NotificationCentreView: View {
         .onKeyPress(.escape) { onClose(); return .handled }
         .onExitCommand { onClose() }
         .onAppear { refocus() }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+        .onPanelKey {
             refocus()
         }
         .onChange(of: items.count) { _, _ in

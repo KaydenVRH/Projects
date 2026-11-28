@@ -84,7 +84,7 @@ struct CalendarView: View {
         .onKeyPress(.escape) { onClose(); return .handled }
         .onExitCommand { onClose() }
         .onAppear { focused = true }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+        .onPanelKey {
             focused = true
         }
     }

@@ -155,6 +155,11 @@ struct MusicPanelView: View {
             // work before anything is clicked.
             refocusPanel()
         }
+        .modifier(MusicFocusKeeper(
+            panelFocused: $panelFocused,
+            typing: { typing || naming },
+            refocus: refocusPanel
+        ))
         .onChange(of: library.tracks) { _, tracks in
             librarySelection = min(librarySelection, max(tracks.count - 1, 0))
         }
@@ -1444,6 +1449,32 @@ private struct MusicKeys: ViewModifier {
     private func arrow(_ press: KeyPress, seeking by: Double, tab: Int) -> KeyPress.Result {
         if press.modifiers.contains(.command) { return nudge { seek(by) } }
         return press.phase == .down ? shiftTab(tab) : .handled
+    }
+}
+
+/// Keeps the keyboard on the panel.
+///
+/// The claim made when the panel appears can land before its window is key,
+/// and SwiftUI then drops it quietly — every key beeps until the panel
+/// closes. So claim it again whenever the window takes the keyboard or a key
+/// goes unclaimed, and take it back whenever it leaves for anywhere but one
+/// of the panel's fields.
+private struct MusicFocusKeeper: ViewModifier {
+    let panelFocused: FocusState<Bool>.Binding
+    /// Read when it is needed, not when the view was built: the field taking
+    /// focus is exactly the moment the panel loses it.
+    let typing: () -> Bool
+    let refocus: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onPanelKey { if !typing() { refocus() } }
+            .onChange(of: panelFocused.wrappedValue) { _, focused in
+                guard !focused else { return }
+                DispatchQueue.main.async {
+                    if !panelFocused.wrappedValue && !typing() { panelFocused.wrappedValue = true }
+                }
+            }
     }
 }
 
