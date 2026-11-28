@@ -15,7 +15,7 @@ enum Flagship {
     init?(_ theme: ThemeDefinition) {
         switch theme.name.lowercased() {
         case "neon": self = .neon
-        case "arcane": self = .arcane
+        case "arcane", "arcane chroma": self = .arcane
         case "stark": self = .stark
         case "eclipse": self = .eclipse
         case "abyss": self = .abyss
