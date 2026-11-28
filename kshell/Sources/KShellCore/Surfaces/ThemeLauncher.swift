@@ -38,6 +38,10 @@ public enum ThemeApplier {
             }
         }
 
+        if setClaudeTheme(theme.claude, path: KShellPaths.resolve(config.claudeSettings)) {
+            result.changed.append("claude")
+        }
+
         if setShellThemeSection(theme, path: KShellPaths.resolve(config.shellConfig)) {
             result.changed.append("kshell")
         } else {
@@ -201,6 +205,34 @@ public enum ThemeApplier {
     // MARK: - neovim
 
     /// Rewrite `vim.cmd.colorscheme(...)` and the lualine palette table.
+    // MARK: - Claude Code
+
+    /// Claude Code's `theme` setting: the theme's custom Claude theme, or back
+    /// to `auto` when it has none and a custom one was set — a theme without
+    /// its own Claude look shouldn't leave the last flagship's behind. Any
+    /// other setting the user picked is left alone. Only the one value is
+    /// rewritten, so the rest of settings.json keeps its layout. New sessions
+    /// pick it up; a running one with `/theme`.
+    private static func setClaudeTheme(_ name: String?, path: URL) -> Bool {
+        guard let text = try? String(contentsOf: path, encoding: .utf8),
+              let pattern = try? NSRegularExpression(pattern: #""theme"\s*:\s*"([^"]*)""#),
+              let match = pattern.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let range = Range(match.range(at: 1), in: text) else { return false }
+        let current = String(text[range])
+        let wanted: String
+        if let name, !name.isEmpty {
+            wanted = "custom:" + name
+        } else if current.hasPrefix("custom:") {
+            wanted = "auto"
+        } else {
+            return false
+        }
+        guard wanted != current else { return true }
+        var updated = text
+        updated.replaceSubrange(range, with: wanted)
+        return (try? updated.write(to: path, atomically: true, encoding: .utf8)) != nil
+    }
+
     private static func setNvimTheme(_ name: String, palette: ThemeDefinition, path: URL) -> Bool {
         guard var lines = readLines(path) else { return false }
         var touched = false
@@ -555,6 +587,7 @@ struct ThemeLauncherView: View {
         var parts: [String] = []
         if item.kitty?.isEmpty == false { parts.append("kitty") }
         if item.nvim?.isEmpty == false { parts.append("nvim") }
+        if item.claude?.isEmpty == false { parts.append("claude") }
         if item.wallpaper?.isEmpty == false { parts.append("wallpaper") }
         return parts
     }

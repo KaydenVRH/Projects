@@ -62,6 +62,8 @@ public struct ThemeDefinition {
     public var kitty: String?
     /// Neovim colorscheme name.
     public var nvim: String?
+    /// Claude Code custom theme (a file in `~/.claude/themes`, without `.json`).
+    public var claude: String?
     /// Wallpaper path (image, or a video for the live-wallpaper engine).
     public var wallpaper: String?
     /// Optional live wallpaper played *on top of* `wallpaper` (via `lwp`).
@@ -83,6 +85,7 @@ public struct ThemeDefinition {
         name: String,
         kitty: String? = nil,
         nvim: String? = nil,
+        claude: String? = nil,
         wallpaper: String? = nil,
         liveWallpaper: String? = nil,
         shader: String? = nil,
@@ -98,6 +101,7 @@ public struct ThemeDefinition {
         self.name = name
         self.kitty = kitty
         self.nvim = nvim
+        self.claude = claude
         self.wallpaper = wallpaper
         self.liveWallpaper = liveWallpaper
         self.shader = shader
@@ -128,6 +132,8 @@ public struct ThemeDefinition {
 public struct ThemeLauncherConfig {    public var kittyConfig: String = "~/dotfiles/kitty/.config/kitty/kitty.conf"
     public var nvimInit: String = "~/dotfiles/nvim/.config/nvim/init.lua"
     public var shellConfig: String = "~/.config/kshell/config.toml"
+    /// Claude Code's user settings, where its `theme` is set.
+    public var claudeSettings: String = "~/.claude/settings.json"
     /// JankyBorders' rc file; the theme recolours it when it exists.
     public var bordersConfig: String = "~/.config/borders/bordersrc"
     /// Kitty `background_opacity` used by themes that don't set their own.
@@ -396,6 +402,7 @@ public struct ShellConfig {
             if let v = launcher.string("nvim_init") { themeLauncher.nvimInit = v }
             if let v = launcher.string("shell_config") { themeLauncher.shellConfig = v }
             if let v = launcher.string("borders_config") { themeLauncher.bordersConfig = v }
+            if let v = launcher.string("claude_settings") { themeLauncher.claudeSettings = v }
             if let v = launcher.number("opacity") { themeLauncher.opacity = v }
             if let v = launcher.number("blur") { themeLauncher.blur = v }
             if let array = launcher.array("themes") {
@@ -405,6 +412,7 @@ public struct ShellConfig {
                         name: name,
                         kitty: table.string("kitty"),
                         nvim: table.string("nvim"),
+                        claude: table.string("claude"),
                         wallpaper: table.string("wallpaper"),
                         liveWallpaper: table.string("live_wallpaper"),
                         shader: table.string("shader"),
