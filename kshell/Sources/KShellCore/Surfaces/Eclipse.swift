@@ -142,14 +142,31 @@ public enum Eclipse {
 /// corona peeking round the moon that bit its corner; and a small
 /// constellation beside it that draws itself in as the menu opens, one of its
 /// stars catching the light now and then.
+///
+/// And the sky keeps happening while it is open: a string of lens-flare
+/// ghosts runs across it as it opens; now and then a bead of sunlight races
+/// round its edge, a shooting star streaks across it, or the corona
+/// flares and the diamond ring flashes on the moon's limb. Each is a one-shot
+/// on a timer, so between them the screen is left alone.
 final class EclipseChromeView: NSView, ThemeChrome {
     private let outline = CAShapeLayer()
     private let corona = CALayer()
     private let lines = CAShapeLayer()
     private let dots = CAShapeLayer()
     private let glint = CALayer()
+    private let bead = CAShapeLayer()
+    private let meteor = CAGradientLayer()
+    private let diamond = CALayer()
+    private var ghosts: [CAShapeLayer] = []
     private var points: [CGPoint] = []
     private var twinkling: Recurring?
+    private var beading: Recurring?
+    private var meteors: Recurring?
+    private var flaring: Recurring?
+    private var size: CGSize = .zero
+    /// The bitten corner, and the moon that bit it (when there is one).
+    private var corner: CGPoint = .zero
+    private var moon: (centre: CGPoint, radius: CGFloat)?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -179,6 +196,32 @@ final class EclipseChromeView: NSView, ThemeChrome {
         glint.opacity = 0
         layer?.addSublayer(glint)
 
+        // the flare ghosts: soft discs with brighter rims, gold, rose, silver
+        let tints = [Eclipse.gold, NSColor(red: 1, green: 0.45, blue: 0.6, alpha: 1), Eclipse.silver, Eclipse.gold]
+        for tint in tints {
+            let ghost = CAShapeLayer()
+            ghost.fillColor = tint.withAlphaComponent(0.09).cgColor
+            ghost.strokeColor = tint.withAlphaComponent(0.35).cgColor
+            ghost.lineWidth = 1
+            ghost.opacity = 0
+            layer?.addSublayer(ghost)
+            ghosts.append(ghost)
+        }
+
+        meteor.colors = [NSColor.clear.cgColor, Eclipse.silver.withAlphaComponent(0.5).cgColor, NSColor.white.cgColor]
+        meteor.locations = [0, 0.7, 1]
+        meteor.startPoint = CGPoint(x: 0, y: 0.5)
+        meteor.endPoint = CGPoint(x: 1, y: 0.5)
+        meteor.bounds = CGRect(x: 0, y: 0, width: 120, height: 1.6)
+        meteor.cornerRadius = 0.8
+        meteor.opacity = 0
+        layer?.addSublayer(meteor)
+
+        diamond.contents = Arcane.twinkle
+        diamond.bounds = CGRect(x: 0, y: 0, width: 64, height: 64)
+        diamond.opacity = 0
+        layer?.addSublayer(diamond)
+
         outline.fillColor = nil
         outline.strokeColor = Eclipse.silver.withAlphaComponent(0.45).cgColor
         outline.lineWidth = 1
@@ -187,6 +230,20 @@ final class EclipseChromeView: NSView, ThemeChrome {
         outline.shadowOpacity = 0.9
         outline.shadowOffset = .zero
         layer?.addSublayer(outline)
+
+        // the bead of sunlight, a short bright stretch of the outline
+        bead.fillColor = nil
+        bead.strokeColor = NSColor(red: 1, green: 0.95, blue: 0.8, alpha: 1).cgColor
+        bead.lineWidth = 2.2
+        bead.lineCap = .round
+        bead.shadowColor = Eclipse.gold.cgColor
+        bead.shadowRadius = 7
+        bead.shadowOpacity = 1
+        bead.shadowOffset = .zero
+        bead.strokeStart = 0
+        bead.strokeEnd = 0
+        bead.opacity = 0
+        layer?.addSublayer(bead)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -202,10 +259,14 @@ final class EclipseChromeView: NSView, ThemeChrome {
         outline.path = style.map { PanelGeometry.path(in: bounds.insetBy(dx: 0.5, dy: 0.5), style: $0) }
             ?? CGPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), cornerWidth: 16, cornerHeight: 16, transform: nil)
         outline.bakeGlow(shape: outline.path, width: outline.lineWidth)
+        bead.frame = bounds
+        bead.path = outline.path
+        self.size = bounds.size
 
         // The constellation sits by the bitten corner (or the top-leading one).
-        let corner = style?.bigCut ?? .topLeading
-        let origin = PanelGeometry.cornerPoint(corner, in: bounds)
+        let bitten = style?.bigCut ?? .topLeading
+        let origin = PanelGeometry.cornerPoint(bitten, in: bounds)
+        corner = origin
         let sx: CGFloat = origin.x <= bounds.midX ? 1 : -1
         let sy: CGFloat = origin.y >= bounds.midY ? -1 : 1
         let pattern: [(CGFloat, CGFloat)] = [(58, 16), (88, 34), (124, 24), (150, 48), (118, 62), (176, 30)]
@@ -234,8 +295,21 @@ final class EclipseChromeView: NSView, ThemeChrome {
             corona.bounds = CGRect(x: 0, y: 0, width: side, height: side)
             corona.position = moon.centre
             corona.isHidden = false
+            self.moon = (moon.centre, moon.radius)
         } else {
             corona.isHidden = true
+            self.moon = nil
+        }
+
+        // the ghosts lie on the line from the bitten corner through the middle
+        let centre = CGPoint(x: bounds.midX, y: bounds.midY)
+        let span = min(bounds.width, bounds.height)
+        for (index, ghost) in ghosts.enumerated() {
+            let along = 0.45 + CGFloat(index) * 0.38
+            let at = CGPoint(x: origin.x + (centre.x - origin.x) * along, y: origin.y + (centre.y - origin.y) * along)
+            let r = span * (0.035 + 0.02 * CGFloat((index * 5) % 3))
+            ghost.frame = bounds
+            ghost.path = CGPath(ellipseIn: CGRect(x: at.x - r, y: at.y - r, width: r * 2, height: r * 2), transform: nil)
         }
     }
 
@@ -277,10 +351,123 @@ final class EclipseChromeView: NSView, ThemeChrome {
 
         // now and then one star catches the light
         twinkling = Recurring(every: 5.5, after: 1.6) { [weak self] in self?.twinkle() }
+
+        flareGhosts()
+        beading = Recurring(every: 9, after: 2.4) { [weak self] in self?.runBead() }
+        meteors = Recurring(every: 13, after: 5.8) { [weak self] in self?.shootStar() }
+        flaring = Recurring(every: 17, after: 9.5) { [weak self] in self?.flareCorona() }
     }
 
     func powerOff() {
         twinkling = nil
+        beading = nil
+        meteors = nil
+        flaring = nil
+    }
+
+    /// As the menu opens, the string of flare ghosts the light throws across it.
+    private func flareGhosts() {
+        let now = CACurrentMediaTime()
+        let centre = CGPoint(x: size.width / 2, y: size.height / 2)
+        let drift = CGPoint(x: (centre.x - corner.x) * 0.06, y: (centre.y - corner.y) * 0.06)
+        for (index, ghost) in ghosts.enumerated() {
+            let show = CAKeyframeAnimation(keyPath: "opacity")
+            show.values = [0, 1, 0.7, 0]
+            show.keyTimes = [0, 0.25, 0.6, 1]
+            let move = CABasicAnimation(keyPath: "transform.translation")
+            move.fromValue = NSValue(size: .zero)
+            move.toValue = NSValue(size: CGSize(width: drift.x, height: drift.y))
+            let group = CAAnimationGroup()
+            group.animations = [show, move]
+            group.duration = 1.3
+            group.beginTime = now + 0.12 + Double(index) * 0.05
+            group.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            ghost.add(group, forKey: "flare")
+        }
+    }
+
+    /// A bead of sunlight racing once round the edge.
+    private func runBead() {
+        let length: CGFloat = 0.07
+        let start = CAKeyframeAnimation(keyPath: "strokeStart")
+        start.values = [0, 1 - length]
+        let end = CAKeyframeAnimation(keyPath: "strokeEnd")
+        end.values = [length, 1]
+        let show = CAKeyframeAnimation(keyPath: "opacity")
+        show.values = [0, 1, 1, 0]
+        show.keyTimes = [0, 0.08, 0.85, 1]
+        let group = CAAnimationGroup()
+        group.animations = [start, end, show]
+        group.duration = 1.7
+        group.timingFunction = CAMediaTimingFunction(controlPoints: 0.4, 0, 0.3, 1)
+        bead.add(group, forKey: "bead")
+    }
+
+    /// A shooting star across the panel: faint and quick, since it crosses
+    /// over the content.
+    private func shootStar() {
+        guard size.width > 80, size.height > 80 else { return }
+        let fromLeft = Bool.random()
+        let y0 = size.height * CGFloat.random(in: 0.55...0.95)
+        let fall = size.height * CGFloat.random(in: 0.25...0.4)
+        let a = CGPoint(x: fromLeft ? -60 : size.width + 60, y: y0)
+        let b = CGPoint(x: fromLeft ? size.width * 0.75 : size.width * 0.25, y: y0 - fall)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        meteor.position = b
+        // the head (the gradient's bright end) leads
+        meteor.setAffineTransform(CGAffineTransform(rotationAngle: atan2(b.y - a.y, b.x - a.x)))
+        CATransaction.commit()
+        let move = CABasicAnimation(keyPath: "position")
+        move.fromValue = NSValue(point: a)
+        move.toValue = NSValue(point: b)
+        let show = CAKeyframeAnimation(keyPath: "opacity")
+        show.values = [0, 0.6, 0.6, 0]
+        show.keyTimes = [0, 0.15, 0.7, 1]
+        let group = CAAnimationGroup()
+        group.animations = [move, show]
+        group.duration = 0.75
+        group.timingFunction = CAMediaTimingFunction(name: .easeIn)
+        meteor.add(group, forKey: "meteor")
+    }
+
+    /// The corona swells at the bitten corner, and the diamond ring flashes
+    /// on the moon's edge where it faces the menu.
+    private func flareCorona() {
+        guard let moon, !corona.isHidden else { return }
+        let swell = CAKeyframeAnimation(keyPath: "transform.scale")
+        swell.values = [1, 1.14, 1]
+        swell.keyTimes = [0, 0.3, 1]
+        let brighten = CAKeyframeAnimation(keyPath: "opacity")
+        brighten.values = [0.85, 1, 0.85]
+        brighten.keyTimes = [0, 0.3, 1]
+        let group = CAAnimationGroup()
+        group.animations = [swell, brighten]
+        group.duration = 1.6
+        group.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        corona.add(group, forKey: "flare")
+
+        let centre = CGPoint(x: size.width / 2, y: size.height / 2)
+        let dx = centre.x - moon.centre.x, dy = centre.y - moon.centre.y
+        let d = max(hypot(dx, dy), 1)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        diamond.position = CGPoint(x: moon.centre.x + dx / d * moon.radius, y: moon.centre.y + dy / d * moon.radius)
+        CATransaction.commit()
+        let flash = CAKeyframeAnimation(keyPath: "opacity")
+        flash.values = [0, 1, 0.4, 0]
+        flash.keyTimes = [0, 0.18, 0.5, 1]
+        let grow = CAKeyframeAnimation(keyPath: "transform.scale")
+        grow.values = [0.3, 1.2, 0.8]
+        let turn = CABasicAnimation(keyPath: "transform.rotation")
+        turn.fromValue = 0
+        turn.toValue = CGFloat.pi / 4
+        let burst = CAAnimationGroup()
+        burst.animations = [flash, grow, turn]
+        burst.duration = 1.1
+        burst.beginTime = CACurrentMediaTime() + 0.25
+        burst.fillMode = .backwards
+        diamond.add(burst, forKey: "diamond")
     }
 
     private func twinkle() {
