@@ -74,6 +74,8 @@ public final class OverlayPanel: NSPanel {
     private let takesKeyboard: Bool
     /// The outline to step while the frame is off: same rounding, no fillets.
     private let fallbackStyle: PanelStyle
+    /// In the middle of the screen rather than at an edge.
+    private let centered: Bool
 
     /// The window's content: the panel (`container`, masked to its outline) and,
     /// over it unmasked, the light its theme's timeline throws.
@@ -172,6 +174,7 @@ public final class OverlayPanel: NSPanel {
         self.style = style
         self.makeGlass = glass
         self.takesKeyboard = takesKeyboard
+        self.centered = centered
         self.fallbackStyle = style
             ?? PanelStyle(radius: SheetShape.defaultRadius, filletRadius: 0, attachment: .none,
                           cut: Neon.active ? Neon.panelCut : 0,
@@ -412,7 +415,7 @@ public final class OverlayPanel: NSPanel {
         // window is first ordered front is skipped.
         DispatchQueue.main.async { [weak self] in
             guard let self, self.isShown else { return }
-            if let timeline = PanelTimelines.make(screen: self.targetScreen) {
+            if let timeline = PanelTimelines.make(screen: self.targetScreen, centred: self.centered) {
                 self.timeline = timeline
                 self.root.layer?.addSublayer(timeline.lights)
                 timeline.onStep = { [weak self] in self?.applyTimeline() }

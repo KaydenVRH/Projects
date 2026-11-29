@@ -359,6 +359,16 @@ especially). `Surfaces/Motion.swift` is the one place they are tuned:
     measured about 50% with Neon, against about 65% with Arcane.
 - **Eclipse** and **Abyss** (`Surfaces/Eclipse.swift`, `Surfaces/Abyss.swift`)
   are the fourth and fifth: the sky at totality, and the deep sea.
+- **Eclipse menus come out of the sky.** With the Solar Slate wallpaper up,
+  a centred menu is pulled out of the wallpaper: kshell works out where every
+  floating slate is right now (`Surfaces/EclipseSlate.swift` repeats the
+  shader's arithmetic, on the clock lwp publishes in `/tmp/lwp/clock`), picks
+  a near one bitten at the same corner as a menu and close to its shape, asks
+  lwp to lift it out of the picture (`/tmp/lwp/pull`), and flies a copy of it
+  forward — off the sky, turning toward you, growing to the menu's size — until
+  gold light rolls over it and it gives way to the menu beneath. Closing throws
+  it back: the menu turns to slate glass, falls back to where that slate has
+  drifted to, and the wallpaper takes it back as it lands.
 - **Forge, Frost, Phosphor, Sakura and Tempest** are the newest five, each a
   whole look of its own — `Surfaces/<Name>.swift` for the theme and its kit,
   `Surfaces/<Name>Motion.swift` for how its panels come and go — turned on by

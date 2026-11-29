@@ -82,8 +82,11 @@ enum PanelTimelines {
     }
 
     /// The current theme's timeline, if it has one and motion isn't reduced.
-    static func make(screen: NSScreen) -> PanelTimeline? {
+    /// A centred menu in Eclipse, with the Solar Slate sky up, is pulled out
+    /// of the sky instead (`EclipseSlateMotion`).
+    static func make(screen: NSScreen, centred: Bool = false) -> PanelTimeline? {
         guard !Motion.reduced else { return nil }
+        if centred, Eclipse.active, EclipseSlateMotion.available { return EclipseSlateMotion(screen: screen) }
         if Neon.active { return NeonPanelMotion(screen: screen) }
         if Arcane.active { return ArcanePanelMotion(screen: screen) }
         if Hud.active { return StarkPanelMotion(screen: screen) }
