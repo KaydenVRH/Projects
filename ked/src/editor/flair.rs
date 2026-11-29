@@ -1,14 +1,18 @@
 //! Flair: the flagship themes come alive.
 //!
-//! Stark, Arcane, Neon, Eclipse and Abyss each get three layers of motion,
+//! Stark, Arcane, Neon, Eclipse, Abyss, Forge, Frost, Phosphor, Sakura and
+//! Tempest each get three layers of motion,
 //! drawn after the text so they never cover it (particles only land on blank
 //! cells; the few effects that touch text only tint it):
 //!
 //! - **Ambient life** in the empty space around the code: fireflies, stars,
-//!   bubbles and fish, glitch bars, HUD scan lines.
+//!   bubbles and fish, glitch bars, HUD scan lines, embers, snow, flickering
+//!   hex, drifting petals, rain.
 //! - **A horizon** below the end of the file, when there is room: a synthwave
 //!   grid and sun, a turning magic circle, an eclipse with its corona, a
-//!   seabed with swaying kelp, an arc reactor.
+//!   seabed with swaying kelp, an arc reactor, an anvil throwing sparks, the
+//!   aurora over icy peaks, an oscilloscope, a moonlit cherry branch, a storm
+//!   at sea.
 //! - **Reactions** to what you do: typing throws sparks / motes / stardust /
 //!   bubbles; deleting makes the text glitch, dissolve into runes, burn or
 //!   sink; saving sends a scan line, a magic circle, a corona flash or a sonar
@@ -29,6 +33,11 @@ pub enum Flavor {
     Neon,
     Eclipse,
     Abyss,
+    Forge,
+    Frost,
+    Phosphor,
+    Sakura,
+    Tempest,
 }
 
 impl Flavor {
@@ -39,6 +48,11 @@ impl Flavor {
             ThemeKind::Neon => Some(Flavor::Neon),
             ThemeKind::Eclipse => Some(Flavor::Eclipse),
             ThemeKind::Abyss => Some(Flavor::Abyss),
+            ThemeKind::Forge => Some(Flavor::Forge),
+            ThemeKind::Frost => Some(Flavor::Frost),
+            ThemeKind::Phosphor => Some(Flavor::Phosphor),
+            ThemeKind::Sakura => Some(Flavor::Sakura),
+            ThemeKind::Tempest => Some(Flavor::Tempest),
             _ => None,
         }
     }
@@ -199,6 +213,14 @@ const HUD_BITS: &[&str] = &["▪", "▫", "▸", "·"];
 const HEX: &[&str] = &["0", "1", "7", "A", "F", "3", "E", "9", "C"];
 const FIREFLY: &[&str] = &["•", "∙", "·"];
 const STARS: &[&str] = &["·", "⋅", "∙", "✦", "*", "+"];
+const FORGE_SPARKS: &[&str] = &["✶", "*", "+", "·", "˙"];
+const SLAG: &[&str] = &["▪", "▫", "·", "˙"];
+const SNOW: &[&str] = &["❄", "❅", "*", "·"];
+const ICE: &[&str] = &["◆", "◇", "✧", "·"];
+const BLOCKS: &[&str] = &["█", "▓", "▒", "░"];
+const PETALS: &[&str] = &["❀", "✿", "❁", "•", "·"];
+const CRACKLE: &[&str] = &["✕", "+", "×", "·"];
+const RAIN: &[&str] = &["╲", "╲", "'"];
 
 /// The theme's colours as roles.
 #[derive(Clone, Copy)]
@@ -319,7 +341,11 @@ impl Flair {
             Beat::Erase(x, y) => self.on_erase(flavor, p, x as f32, y as f32),
             Beat::Delete(x, y, lines) => self.on_delete(flavor, p, x, y, &lines),
             Beat::Yank(a, b) => {
-                let color = match flavor { Flavor::Neon => p.b, Flavor::Abyss => p.a, _ => p.c };
+                let color = match flavor {
+                    Flavor::Neon | Flavor::Forge => p.b,
+                    Flavor::Abyss | Flavor::Frost | Flavor::Phosphor | Flavor::Sakura | Flavor::Tempest => p.a,
+                    _ => p.c,
+                };
                 self.glows.push(Glow { first: a, last: b, age: 0.0, life: 0.45, color });
                 let (x0, w) = (self.area.x + self.gutter, self.area.width.saturating_sub(self.gutter));
                 for _ in 0..(6 + (b - a) as usize * 2).min(30) {
@@ -327,7 +353,9 @@ impl Flair {
                     let y = self.range(a as f32, b as f32 + 0.99);
                     let glyphs = match flavor {
                         Flavor::Arcane => MOTES, Flavor::Abyss => BUBBLES, Flavor::Eclipse => STARDUST,
-                        Flavor::Stark => HUD_BITS, Flavor::Neon => SPARKS,
+                        Flavor::Stark => HUD_BITS, Flavor::Neon => SPARKS, Flavor::Forge => EMBERS,
+                        Flavor::Frost => SNOW, Flavor::Phosphor => HEX, Flavor::Sakura => PETALS,
+                        Flavor::Tempest => CRACKLE,
                     };
                     self.spawn(x, y, 0.0, -self.range(2.0, 5.0), 0.0, 0.7, glyphs, color, p.bg, Motion::Sway);
                 }
@@ -339,7 +367,9 @@ impl Flair {
             Beat::Undo => {
                 let glyph = match flavor {
                     Flavor::Neon => "▔", Flavor::Arcane => "∽", Flavor::Eclipse => "─",
-                    Flavor::Abyss => "≈", Flavor::Stark => "▁",
+                    Flavor::Abyss => "≈", Flavor::Stark => "▁", Flavor::Forge => "▄",
+                    Flavor::Frost => "∗", Flavor::Phosphor => "▒", Flavor::Sakura => "~",
+                    Flavor::Tempest => "╌",
                 };
                 self.sweeps.push(Sweep { age: 0.0, life: 0.35, color: p.b, up: true, glyph });
             }
@@ -387,6 +417,38 @@ impl Flair {
                     let col = if self.rand() < 0.5 { p.a } else { p.d };
                     self.spawn(x, y, vx, self.range(-1.5, 1.5), 0.0, self.range(0.2, 0.4), HUD_BITS, col, p.bg, Motion::Ballistic);
                 }
+                Flavor::Forge => {
+                    // The hammer on hot metal: sparks flung up, falling back.
+                    let col = if self.rand() < 0.6 { p.b } else { p.a };
+                    let vx = self.range(-10.0, 10.0) * power;
+                    let vy = -self.range(5.0, 11.0) * power;
+                    self.spawn(x, y, vx, vy, 34.0, self.range(0.4, 0.7), FORGE_SPARKS, col, p.d, Motion::Ballistic);
+                }
+                Flavor::Frost => {
+                    // A flake shaken loose, drifting down.
+                    let col = if self.rand() < 0.7 { p.a } else { p.b };
+                    let vy = self.range(1.5, 3.5) * power;
+                    self.spawn(x + self.range(-1.0, 1.0), y, 0.0, vy, 0.0, self.range(0.8, 1.4), SNOW, col, p.bg, Motion::Sway);
+                }
+                Flavor::Phosphor => {
+                    // Afterglow: the beam's trail fading out past the letter.
+                    let i = self.rand() * 4.0;
+                    self.spawn(x + 1.0 + i, y, 0.0, 0.0, 0.0, 0.12 + i * 0.06, BLOCKS, p.a, p.bg, Motion::Ballistic);
+                }
+                Flavor::Sakura => {
+                    // A petal lifted off by the breeze.
+                    let col = if self.rand() < 0.75 { p.a } else { p.b };
+                    let vx = self.range(2.0, 6.0) * power;
+                    let vy = self.range(-2.0, 1.0);
+                    self.spawn(x, y, vx, vy, 0.0, self.range(0.9, 1.6), PETALS, col, p.bg, Motion::Sway);
+                }
+                Flavor::Tempest => {
+                    // Crackle: sparks spat out every way, gone in a blink.
+                    let ang = self.range(0.0, std::f32::consts::TAU);
+                    let sp = self.range(12.0, 26.0) * power;
+                    let col = if self.rand() < 0.6 { p.a } else { p.b };
+                    self.spawn(x, y, ang.cos() * sp * 2.0, ang.sin() * sp, 0.0, self.range(0.12, 0.28), CRACKLE, col, p.bg, Motion::Ballistic);
+                }
             }
         }
     }
@@ -398,6 +460,11 @@ impl Flair {
             Flavor::Eclipse => (EMBERS, p.d, 18.0),
             Flavor::Abyss => (BUBBLES, p.a, -4.0),
             Flavor::Stark => (HEX, p.b, 14.0),
+            Flavor::Forge => (SLAG, p.d, 20.0),
+            Flavor::Frost => (ICE, p.a, 12.0),
+            Flavor::Phosphor => (BLOCKS, p.a, 0.0),
+            Flavor::Sakura => (PETALS, p.a, 5.0),
+            Flavor::Tempest => (CRACKLE, p.b, 0.0),
         };
         for _ in 0..2 {
             let vx = self.range(-6.0, 6.0);
@@ -456,11 +523,57 @@ impl Flair {
                         self.spawn(cx, row as f32, 0.0, self.range(2.0, 6.0), 25.0,
                                    self.range(0.4, 0.8), HEX, p.b, p.bg, Motion::Ballistic);
                     }
+                    Flavor::Forge => {
+                        // The letters melt and run, embers lifting off them.
+                        self.ghost(cx, row as f32, 0.0, self.range(1.0, 3.0), 16.0,
+                                   self.range(0.4, 0.8), glyph, p.b, p.d);
+                        if self.rand() < 0.5 {
+                            self.spawn(cx, row as f32, self.range(-1.5, 1.5), -self.range(3.0, 6.0), 0.0,
+                                       self.range(0.7, 1.3), EMBERS, p.a, p.bg, Motion::Sway);
+                        }
+                    }
+                    Flavor::Frost => {
+                        // Frozen for a beat, then shattered into shards.
+                        self.ghost(cx, row as f32, 0.0, 0.0, 0.0, self.range(0.12, 0.22), glyph, Color::Rgb(255, 255, 255), p.a);
+                        let ang = self.range(0.0, std::f32::consts::TAU);
+                        let sp = self.range(5.0, 14.0);
+                        self.spawn(cx, row as f32, ang.cos() * sp * 2.0, ang.sin() * sp - 3.0, 24.0,
+                                   self.range(0.4, 0.8), ICE, p.a, p.bg, Motion::Ballistic);
+                    }
+                    Flavor::Phosphor => {
+                        // Scrambled to hex, then the phosphor fades.
+                        self.ghost(cx, row as f32, 0.0, 0.0, 0.0, self.range(0.06, 0.14), glyph, p.b, p.a);
+                        self.spawn(cx, row as f32, 0.0, 0.0, 0.0, self.range(0.3, 0.7), HEX, p.a, p.bg, Motion::Ballistic);
+                    }
+                    Flavor::Sakura => {
+                        // Blown away on the breeze as petals.
+                        self.ghost(cx, row as f32, self.range(5.0, 12.0), self.range(-1.0, 1.0), 0.0,
+                                   self.range(0.3, 0.6), glyph, p.c, p.a);
+                        if self.rand() < 0.6 {
+                            self.spawn(cx, row as f32, self.range(4.0, 10.0), self.range(-2.0, 2.0), 0.0,
+                                       self.range(0.9, 1.6), PETALS, p.a, p.bg, Motion::Sway);
+                        }
+                    }
+                    Flavor::Tempest => {
+                        // Struck: the letters jolt about and burn out in crackle.
+                        self.ghost(cx + self.range(-1.0, 1.0), row as f32, self.range(-18.0, 18.0), 0.0, 0.0,
+                                   self.range(0.08, 0.2), glyph, Color::Rgb(255, 255, 255), p.a);
+                        if self.rand() < 0.5 {
+                            let ang = self.range(0.0, std::f32::consts::TAU);
+                            self.spawn(cx, row as f32, ang.cos() * 30.0, ang.sin() * 12.0, 0.0,
+                                       self.range(0.1, 0.25), CRACKLE, p.b, p.bg, Motion::Ballistic);
+                        }
+                    }
                 }
             }
         }
         if flavor == Flavor::Neon {
             self.glitch = Some((y, 0.18, true));
+        }
+        if flavor == Flavor::Tempest {
+            // the flash of the strike, over the rows it hit
+            let last = (y + lines.len().min(6) as u16).saturating_sub(1).max(y);
+            self.glows.push(Glow { first: y, last, age: 0.0, life: 0.18, color: p.b });
         }
     }
 
@@ -497,6 +610,58 @@ impl Flair {
                     self.rings.push(Ring { x: cx, y: cy, age: -0.18 * k as f32, life: 1.1, reach, glyph: "·", color: p.a, runes: false });
                 }
             }
+            Flavor::Forge => {
+                // A blow of the hammer: a shock ring, and sparks every way.
+                self.rings.push(Ring { x: cx, y: cy, age: 0.0, life: 0.6, reach: reach * 0.8, glyph: "*", color: p.b, runes: false });
+                for _ in 0..36 {
+                    let ang = self.range(0.0, std::f32::consts::TAU);
+                    let sp = self.range(8.0, 22.0);
+                    self.spawn(cx, cy, ang.cos() * sp * 2.0, ang.sin() * sp - 6.0, 22.0, self.range(0.6, 1.1),
+                               FORGE_SPARKS, p.b, p.d, Motion::Ballistic);
+                }
+            }
+            Flavor::Frost => {
+                // A freeze running out from the middle, and a fall of snow.
+                self.rings.push(Ring { x: cx, y: cy, age: 0.0, life: 1.0, reach, glyph: "❄", color: p.a, runes: false });
+                self.rings.push(Ring { x: cx, y: cy, age: -0.12, life: 1.0, reach: reach * 0.75, glyph: "·", color: p.b, runes: false });
+                let (x0, w) = ((self.area.x + self.gutter) as f32, self.area.width.saturating_sub(self.gutter) as f32);
+                for _ in 0..24 {
+                    let x = x0 + self.rand() * w;
+                    self.spawn(x, self.area.y as f32, 0.0, self.range(4.0, 9.0), 0.0, self.range(1.2, 2.2), SNOW, p.a, p.bg, Motion::Sway);
+                }
+            }
+            Flavor::Phosphor => {
+                // The tube refreshing: two bands rolling down.
+                self.sweeps.push(Sweep { age: 0.0, life: 0.45, color: p.a, up: false, glyph: "▒" });
+                self.sweeps.push(Sweep { age: -0.06, life: 0.45, color: p.b, up: false, glyph: "░" });
+            }
+            Flavor::Sakura => {
+                // A ring of blossom, and petals thrown out on the breeze.
+                self.rings.push(Ring { x: cx, y: cy, age: 0.0, life: 1.0, reach: reach * 0.85, glyph: "❀", color: p.a, runes: false });
+                for _ in 0..28 {
+                    let ang = self.range(0.0, std::f32::consts::TAU);
+                    let sp = self.range(4.0, 12.0);
+                    self.spawn(cx, cy, ang.cos() * sp * 2.0 + 4.0, ang.sin() * sp, 0.0, self.range(1.0, 1.8),
+                               PETALS, if self.rand() < 0.7 { p.a } else { p.b }, p.bg, Motion::Sway);
+                }
+            }
+            Flavor::Tempest => {
+                // Lightning: a bolt from the top down to the middle, the whole
+                // screen lit for a blink, a ring of crackle where it lands.
+                let mut x = cx + self.range(-6.0, 6.0);
+                let mut y = self.area.y as f32;
+                while y < cy {
+                    let step = self.range(-2.0, 2.0);
+                    let glyph: &'static [&'static str] = if step > 0.7 { &["╲"] } else if step < -0.7 { &["╱"] } else { &["│"] };
+                    self.spawn(x, y, 0.0, 0.0, 0.0, 0.35 + (y - self.area.y as f32) * 0.004,
+                               glyph, Color::Rgb(255, 255, 255), p.a, Motion::Ballistic);
+                    x += step;
+                    y += 1.0;
+                }
+                let bottom = (self.area.y + self.area.height).saturating_sub(1);
+                self.glows.push(Glow { first: self.area.y, last: bottom, age: 0.0, life: 0.16, color: p.b });
+                self.rings.push(Ring { x, y: cy, age: 0.0, life: 0.5, reach: reach * 0.4, glyph: "+", color: p.d, runes: false });
+            }
         }
     }
 
@@ -506,7 +671,9 @@ impl Flair {
         let steps = ((ty - fy).abs().max((tx - fx).abs() / 2.0)) as usize;
         let glyphs = match flavor {
             Flavor::Neon => SPARKS, Flavor::Arcane => MOTES, Flavor::Eclipse => STARDUST,
-            Flavor::Abyss => BUBBLES, Flavor::Stark => HUD_BITS,
+            Flavor::Abyss => BUBBLES, Flavor::Stark => HUD_BITS, Flavor::Forge => FORGE_SPARKS,
+            Flavor::Frost => ICE, Flavor::Phosphor => BLOCKS, Flavor::Sakura => PETALS,
+            Flavor::Tempest => CRACKLE,
         };
         for i in 0..steps.min(40) {
             let t = i as f32 / steps.max(1) as f32;
@@ -595,6 +762,38 @@ impl Flair {
                     self.spawn(x, y0, 0.0, self.range(8.0, 16.0), 0.0, h / 8.0 + 1.0, &["╎", "¦", "│"], col, p.bg, Motion::Ballistic);
                     if let Some(q) = self.particles.last_mut() { q.life = h / q.vy + 0.5; }
                 }
+                Flavor::Forge => {
+                    // Embers lifting off the coals below.
+                    let x = x0 + self.rand() * w;
+                    let col = if self.rand() < 0.6 { p.a } else { p.d };
+                    self.spawn(x, y0 + h, 0.0, -self.range(1.0, 2.5), 0.0, h / 1.6 + 2.0, EMBERS, col, p.bg, Motion::Sway);
+                }
+                Flavor::Frost => {
+                    // Snow sifting down.
+                    let x = x0 + self.rand() * w;
+                    let col = mix(p.a, Color::Rgb(255, 255, 255), self.rand() * 0.6);
+                    self.spawn(x, y0, 0.0, self.range(0.8, 2.0), 0.0, h / 1.2 + 2.0, SNOW, col, p.bg, Motion::Sway);
+                }
+                Flavor::Phosphor => {
+                    // A word of hex lit up in the margin for a moment.
+                    let (x, y) = (x0 + w * self.range(0.55, 0.95), y0 + self.rand() * h);
+                    for i in 0..4 {
+                        self.spawn(x + i as f32, y, 0.0, 0.0, 0.0, self.range(1.0, 2.6), HEX, mix(p.bg, p.a, 0.55), p.bg, Motion::Ballistic);
+                    }
+                }
+                Flavor::Sakura => {
+                    // Petals drifting down across, on the breeze.
+                    let x = x0 + self.rand() * w * 0.8;
+                    let col = if self.rand() < 0.8 { p.a } else { mix(p.a, Color::Rgb(255, 255, 255), 0.5) };
+                    self.spawn(x, y0, self.range(1.5, 3.5), self.range(0.8, 1.8), 0.0, h / 1.2 + 2.0, PETALS, col, p.bg, Motion::Sway);
+                }
+                Flavor::Tempest => {
+                    // Rain, slanting.
+                    let x = x0 + self.rand() * w;
+                    let col = mix(p.bg, p.a, self.range(0.35, 0.7));
+                    let vy = self.range(14.0, 22.0);
+                    self.spawn(x, y0, vy * 0.5, vy, 0.0, h / vy + 0.5, RAIN, col, p.bg, Motion::Ballistic);
+                }
                 Flavor::Eclipse | Flavor::Stark => {}
             }
         }
@@ -634,6 +833,45 @@ impl Flair {
                         let ang = self.range(0.0, std::f32::consts::TAU);
                         self.spawn(x, y, ang.cos() * 6.0, ang.sin() * 3.0, 0.0, 0.8, MOTES, p.c, p.bg, Motion::Ballistic);
                     }
+                }
+                Flavor::Forge => {
+                    // A shower of sparks off something struck out of sight.
+                    let x = x0 + w * self.range(0.5, 0.95);
+                    for _ in 0..10 {
+                        self.spawn(x, y0, self.range(-6.0, 6.0), self.range(0.0, 4.0), 18.0, self.range(0.8, 1.5),
+                                   FORGE_SPARKS, p.b, p.d, Motion::Ballistic);
+                    }
+                }
+                Flavor::Frost => {
+                    // The aurora passing over.
+                    self.sweeps.push(Sweep { age: 0.0, life: 2.2, color: mix(p.b, p.bg, 0.45), up: true, glyph: "≈" });
+                }
+                Flavor::Phosphor => {
+                    // The refresh bar rolling down the tube.
+                    self.sweeps.push(Sweep { age: 0.0, life: 1.4, color: mix(p.a, p.bg, 0.6), up: false, glyph: "░" });
+                }
+                Flavor::Sakura => {
+                    // A gust: petals blown in from the left.
+                    for _ in 0..10 {
+                        let y = y0 + self.rand() * h;
+                        self.spawn(x0, y, self.range(10.0, 18.0), self.range(-1.0, 1.0), 0.0, w / 14.0 + 1.0,
+                                   PETALS, p.a, p.bg, Motion::Sway);
+                    }
+                }
+                Flavor::Tempest => {
+                    // Lightning somewhere off in the margin, and the flash of it.
+                    let mut x = x0 + w * self.range(0.6, 0.95);
+                    let mut y = y0;
+                    let reach = y0 + h * self.range(0.4, 0.9);
+                    while y < reach {
+                        let step = self.range(-1.6, 1.6);
+                        let glyph: &'static [&'static str] = if step > 0.6 { &["╲"] } else if step < -0.6 { &["╱"] } else { &["│"] };
+                        self.spawn(x, y, 0.0, 0.0, 0.0, 0.3, glyph, Color::Rgb(255, 255, 255), p.a, Motion::Ballistic);
+                        x += step;
+                        y += 1.0;
+                    }
+                    let last = (y0 + h) as u16;
+                    self.glows.push(Glow { first: y0 as u16, last: last.saturating_sub(1), age: 0.0, life: 0.12, color: p.b });
                 }
             }
         }
@@ -999,6 +1237,264 @@ impl Flair {
                     for s in 0..((r * 0.68) as usize * 2) {
                         let d = s as f32 * 0.5;
                         set(buf, (cx + ang.cos() * d * 2.0) as i32, (cy + ang.sin() * d) as i32, "•", mix(p.bg, p.a, 0.7));
+                    }
+                }
+            }
+            Flavor::Forge => {
+                // An anvil on a floor of lava, a fountain of sparks off its
+                // face, and the forge's mouth burning to one side.
+                let floor = bottom - 1;
+                for x in x0..x0 + w {
+                    let heat = 0.5 + 0.5 * (x as f32 * 0.37 + t * 2.2).sin() * (x as f32 * 0.11 - t * 0.7).cos();
+                    let glyph = if heat > 0.7 { "≈" } else { "~" };
+                    set(buf, x as i32, floor as i32, glyph, mix(p.d, p.b, heat));
+                }
+                const ANVIL: [&str; 4] = [
+                    "▀▀▀▀▀▀██████████▀▀",
+                    "      ▀████████▀  ",
+                    "        ██████    ",
+                    "      ▄████████▄  ",
+                ];
+                let ax = (cx - 9.0) as i32;
+                let atop = floor as i32 - ANVIL.len() as i32;
+                // struck every second or so: the face flashes
+                let blow = (t / 1.1).fract();
+                for (j, row) in ANVIL.iter().enumerate() {
+                    for (i, ch) in row.chars().enumerate() {
+                        if ch == ' ' { continue }
+                        let face = if j == 0 { 1.0 - blow.min(0.4) / 0.4 } else { 0.0 };
+                        let col = mix(mix(p.bg, p.dim, 0.8), p.a, 0.25 + 0.6 * face * (i as f32 / 18.0));
+                        let mut tmp = [0u8; 4];
+                        set(buf, ax + i as i32, atop + j as i32, ch.encode_utf8(&mut tmp), col);
+                    }
+                }
+                if blow < 0.08 {
+                    set(buf, ax + 11, atop - 1, "✦", Color::Rgb(255, 255, 255));
+                }
+                // the sparks: each on its own arc, starting at the blow
+                for i in 0..16u16 {
+                    let hx = cell_hash(i, 1, 41);
+                    let phase = (blow + cell_hash(i, 2, 41) * 0.15).fract();
+                    let vx = (hx - 0.5) * 26.0;
+                    let vy = -(5.0 + cell_hash(i, 3, 41) * 6.0);
+                    let x = ax as f32 + 11.0 + vx * phase;
+                    let y = atop as f32 - 1.0 + vy * phase + 14.0 * phase * phase;
+                    let glyph = if phase < 0.3 { "✶" } else if phase < 0.6 { "*" } else { "·" };
+                    set(buf, x as i32, y as i32, glyph, mix(p.b, p.d, phase));
+                }
+                // the forge's mouth
+                let fx = x0 as f32 + w as f32 * 0.84;
+                for k in 0..6i32 {
+                    let flick = ((t * 7.0 + k as f32 * 1.7).sin() * 0.5 + 0.5) * 3.0 + 1.0;
+                    for j in 0..flick as i32 {
+                        let col = mix(p.b, p.d, j as f32 / flick);
+                        set(buf, fx as i32 + k, floor as i32 - 1 - j, if j + 1 >= flick as i32 { "^" } else { "▲" }, col);
+                    }
+                }
+            }
+            Flavor::Frost => {
+                // The aurora rippling over a range of icy peaks, snow falling.
+                for y in top..bottom {
+                    for x in x0..x0 + w {
+                        if cell_hash(x, y, 77) < 0.01 {
+                            let tw = ((t * 1.3 + cell_hash(x, y, 78) * 40.0).sin() * 0.5 + 0.5).powf(2.0);
+                            set(buf, x as i32, y as i32, "·", mix(p.bg, p.a, 0.3 + 0.6 * tw));
+                        }
+                    }
+                }
+                for x in x0..x0 + w {
+                    let fx = x as f32;
+                    let yc = top as f32 + 1.0 + h as f32 * 0.22
+                        + (fx * 0.12 + t * 0.7).sin() * 1.2 + (fx * 0.05 - t * 0.4).sin() * 1.0;
+                    let bright = 0.5 + 0.5 * (fx * 0.21 + t * 1.5).sin();
+                    set(buf, x as i32, yc as i32, "▒", mix(p.bg, p.b, 0.35 + 0.5 * bright));
+                    set(buf, x as i32, yc as i32 + 1, "░", mix(p.bg, p.b, 0.2 + 0.3 * bright));
+                    if (fx * 0.3 + t).sin() > 0.2 {
+                        set(buf, x as i32, yc as i32 - 1, "░", mix(p.bg, p.c, 0.25 + 0.35 * bright));
+                    }
+                }
+                // the peaks: ridges rising and falling, the line unbroken on
+                // the steep faces, snow just under it
+                let peak = |x: f32| -> f32 {
+                    let u = x * 0.07;
+                    let tri = 1.0 - ((u.fract() - 0.5).abs() * 2.0);
+                    let tall = 0.5 + 0.5 * cell_hash(u.floor() as u16, 4, 79);
+                    tri.powf(1.3) * tall * h as f32 * 0.38 + 1.0
+                };
+                for x in x0..x0 + w {
+                    let here = bottom as i32 - 1 - peak(x as f32).round() as i32;
+                    let next = bottom as i32 - 1 - peak(x as f32 + 1.0).round() as i32;
+                    let prev = bottom as i32 - 1 - peak(x as f32 - 1.0).round() as i32;
+                    let ice = mix(p.a, Color::Rgb(255, 255, 255), 0.4);
+                    if here < prev && here < next || (here <= prev && here <= next && prev != next) {
+                        set(buf, x as i32, here, "▲", Color::Rgb(255, 255, 255));
+                    } else if next < here {
+                        // climbing: fill the face up to the next column's height
+                        for y in next + 1..=here { set(buf, x as i32, y, "╱", ice); }
+                    } else if next > here {
+                        for y in here..next { set(buf, x as i32, y, "╲", ice); }
+                    } else {
+                        set(buf, x as i32, here, "─", ice);
+                    }
+                    set(buf, x as i32, here.max(next) + 1, "░", mix(p.bg, p.a, 0.3));
+                }
+                for i in 0..(w / 3) {
+                    let hx = cell_hash(i, 5, 80);
+                    let fall = (t * (0.08 + cell_hash(i, 6, 80) * 0.1) + cell_hash(i, 7, 80)).fract();
+                    let x = x0 as f32 + hx * w as f32 + (fall * 9.0 + i as f32).sin() * 1.5;
+                    let y = top as f32 + fall * h as f32;
+                    set(buf, x as i32, y as i32, if i % 3 == 0 { "*" } else { "·" }, mix(p.bg, Color::Rgb(255, 255, 255), 0.7));
+                }
+            }
+            Flavor::Phosphor => {
+                // An oscilloscope in a ruled box: grid, a trace with its
+                // afterglow, a line of hex along its foot, a cursor.
+                let (l, r) = (x0 as i32 + 1, (x0 + w) as i32 - 2);
+                let (tp, bt) = (top as i32, bottom as i32 - 1);
+                let frame = mix(p.bg, p.a, 0.55);
+                for x in l..=r {
+                    set(buf, x, tp, "─", frame);
+                    set(buf, x, bt, "─", frame);
+                }
+                for y in tp..=bt {
+                    set(buf, l, y, "│", frame);
+                    set(buf, r, y, "│", frame);
+                }
+                set(buf, l, tp, "┌", frame);
+                set(buf, r, tp, "┐", frame);
+                set(buf, l, bt, "└", frame);
+                set(buf, r, bt, "┘", frame);
+                for y in (tp + 2..bt - 1).step_by(2) {
+                    for x in (l + 4..r).step_by(6) {
+                        set(buf, x, y, "·", mix(p.bg, p.a, 0.25));
+                    }
+                }
+                let mid = (tp + bt - 1) as f32 / 2.0;
+                let amp = (bt - tp - 3) as f32 / 2.0 * (0.6 + 0.4 * (t * 0.7).sin());
+                for x in l + 1..r {
+                    let fx = x as f32;
+                    for (lag, glyph, k) in [(0.12, "·", 0.35), (0.0, "•", 1.0)] {
+                        let tt = t - lag;
+                        let y = mid + (fx * 0.23 + tt * 3.0).sin() * amp * (fx * 0.05 + tt * 0.9).cos();
+                        set(buf, x, y.round() as i32, glyph, mix(p.bg, p.a, k));
+                    }
+                }
+                let tick = (t * 5.0) as u16;
+                let row = bt - 1;
+                if row > tp + 1 {
+                    for x in l + 2..r - 2 {
+                        let n = (cell_hash(x as u16, tick, 81) * HEX.len() as f32) as usize % HEX.len();
+                        set(buf, x, row, HEX[n], mix(p.bg, p.b, 0.5));
+                    }
+                    if (t * 2.0) as u32 % 2 == 0 {
+                        set(buf, r - 2, row, "█", p.a);
+                    }
+                }
+            }
+            Flavor::Sakura => {
+                // A full moon, a flowering branch across it, petals falling
+                // to a pond that holds the moon.
+                let mx = x0 as f32 + w as f32 * 0.76;
+                let my = top as f32 + h as f32 * 0.42;
+                let mr = (h as f32 * 0.2).min(w as f32 * 0.06).max(1.5);
+                let pale = mix(p.b, Color::Rgb(255, 255, 255), 0.7);
+                for y in top..bottom {
+                    let dy = y as f32 - my;
+                    if dy.abs() > mr { continue }
+                    let half = (mr * mr - dy * dy).max(0.0).sqrt() * 2.0;
+                    for x in (mx - half) as i32..=(mx + half) as i32 {
+                        set(buf, x, y as i32, "█", mix(p.bg, pale, 0.8 - 0.3 * (dy / mr).abs()));
+                    }
+                }
+                // the branch, leaning in from the left
+                let by = |x: f32| top as f32 + 1.0 + (x - x0 as f32) * 0.07 + (x * 0.2).sin() * 0.6;
+                let reach = x0 as f32 + w as f32 * 0.82;
+                let mut x = x0 as f32;
+                while x < reach {
+                    let y = by(x);
+                    let dy = by(x + 1.0) - y;
+                    set(buf, x as i32, y as i32, if dy > 0.35 { "╲" } else { "─" }, mix(p.bg, p.dim, 0.9));
+                    let hx = cell_hash(x as u16, 8, 82);
+                    if hx < 0.3 {
+                        let off = if hx < 0.15 { -1 } else { 1 };
+                        let open = ((t * 0.8 + hx * 20.0).sin() * 0.5 + 0.5) > 0.2;
+                        set(buf, x as i32, y as i32 + off, if open { "❀" } else { "✿" }, mix(p.a, p.b, hx * 2.0));
+                    }
+                    x += 1.0;
+                }
+                // petals falling off it, drifting with the breeze
+                for i in 0..(w / 4) {
+                    let start = x0 as f32 + cell_hash(i, 9, 83) * (reach - x0 as f32);
+                    let fall = (t * (0.07 + cell_hash(i, 10, 83) * 0.06) + cell_hash(i, 11, 83)).fract();
+                    let x = start + fall * 10.0 + (fall * 7.0 + i as f32).sin() * 1.5;
+                    let y = by(start) + fall * (bottom as f32 - by(start));
+                    set(buf, x as i32, y as i32, PETALS[i as usize % 3], mix(p.a, p.bg, fall * 0.5));
+                }
+                // the pond, the moon in it
+                let pond = bottom - 1;
+                for x in x0..x0 + w {
+                    let fx = x as f32;
+                    let under = (fx - mx).abs() < mr * 1.6;
+                    let ripple = (fx * 0.6 - t * 2.0).sin() > 0.0;
+                    if under {
+                        set(buf, x as i32, pond as i32, if ripple { "▬" } else { "═" }, mix(p.bg, pale, 0.6));
+                    } else {
+                        set(buf, x as i32, pond as i32, if ripple { "~" } else { "∽" }, mix(p.bg, p.d, 0.45));
+                    }
+                }
+            }
+            Flavor::Tempest => {
+                // A storm at sea: cloud rolling overhead, rain slanting down,
+                // a lighthouse sweeping its beam, and lightning now and then.
+                let period = 4.5;
+                let n = (t / period) as u16;
+                let since = t - n as f32 * period;
+                let flash = if since < 0.12 || (since > 0.2 && since < 0.28) { 1.0 } else { 0.0 };
+                for j in 0..3u16.min(h / 2) {
+                    for x in x0..x0 + w {
+                        let fx = x as f32;
+                        let v = (fx * 0.15 + t * 0.3 + j as f32).sin() + (fx * 0.07 - t * 0.2).sin() - j as f32 * 0.6;
+                        let glyph = if v > 0.8 { "▓" } else if v > 0.0 { "▒" } else if v > -0.8 { "░" } else { continue };
+                        let col = mix(mix(p.bg, p.dim, 0.7), p.b, flash * 0.8);
+                        set(buf, x as i32, (top + j) as i32, glyph, col);
+                    }
+                }
+                for i in 0..(w / 2) {
+                    let hx = cell_hash(i, 12, 84);
+                    let fall = (t * (0.9 + cell_hash(i, 13, 84) * 0.6) + cell_hash(i, 14, 84)).fract();
+                    let x = x0 as f32 + hx * w as f32 + fall * h as f32 * 0.6;
+                    let y = top as f32 + 2.0 + fall * (h as f32 - 3.0);
+                    set(buf, x as i32, y as i32, "╲", mix(p.bg, p.a, 0.35 + 0.4 * flash));
+                }
+                // the sea
+                for x in x0..x0 + w {
+                    let fx = x as f32;
+                    let crest = (fx * 0.5 - t * 3.0).sin() + (fx * 0.23 + t * 1.3).sin();
+                    let col = mix(mix(p.bg, p.a, 0.35), p.b, flash * 0.6);
+                    set(buf, x as i32, bottom as i32 - 1, if crest > 0.6 { "≈" } else { "~" }, col);
+                }
+                // the lighthouse, and its beam
+                let lx = (x0 as f32 + w as f32 * 0.9) as i32;
+                let base = bottom as i32 - 2;
+                for j in 0..4 {
+                    set(buf, lx, base - j, "█", if j % 2 == 0 { mix(p.bg, p.d, 0.6) } else { mix(p.bg, p.c, 0.5) });
+                }
+                set(buf, lx, base - 4, "◆", p.d);
+                let sweep = (t * 0.9).cos();
+                let len = (sweep.abs() * w as f32 * 0.35) as i32;
+                let dir = if sweep > 0.0 { -1 } else { 1 };
+                for k in 1..len {
+                    let fade = 1.0 - k as f32 / len as f32;
+                    set(buf, lx + dir * k, base - 4, "─", mix(p.bg, p.d, 0.2 + 0.5 * fade));
+                }
+                // the strike, the first moments of each period
+                if since < 0.3 {
+                    let mut x = (x0 as f32 + cell_hash(n, 15, 85) * w as f32 * 0.7) as i32;
+                    for y in top as i32 + 2..bottom as i32 - 1 {
+                        let step = (cell_hash(y as u16, n, 86) * 3.0) as i32 - 1;
+                        let glyph = match step { 1 => "╲", -1 => "╱", _ => "│" };
+                        set(buf, x, y, glyph, Color::Rgb(255, 255, 255));
+                        x += step;
                     }
                 }
             }

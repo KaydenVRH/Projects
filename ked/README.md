@@ -124,14 +124,14 @@ all in the alternate screen.
 
 ### Looks
 
-- **59 themes** — 46 dark (default, mono, monokai, nord, gruvbox, bi,
+- **64 themes** — 51 dark (default, mono, monokai, nord, gruvbox, bi,
   blue-lagoon, catppuccin, tokyonight, amber, dracula, onedark,
   everforest, rosepine, oxocarbon, ayu, kanagawa, palenight, darkplus,
   moonlight, osaka-jade, last-horizon, synthwave, amethyst-lagoon,
   azure-glow, cherry-blossom, cobalt-2, ethereal, fiery-ocean, glow,
   hackerman, lumon, matte-black, night-lagoon, ristretto, solitude,
   sunset, vantablack, vice-city, void, macos-dark, stark, arcane, neon,
-  eclipse, abyss) and 13 light (solarized, latte,
+  eclipse, abyss, forge, frost, phosphor, sakura, tempest) and 13 light (solarized, latte,
   gruvbox-light, one-light, github-light, tokyonight-day, rosepine-dawn,
   everforest-light, alabaster, ayu-light, flexoki-light, lupine,
   monochrome-light).  The kshell palettes are the source for the themes
@@ -143,7 +143,8 @@ all in the alternate screen.
   lightness ramp plus bold/italic styling instead of hue.  Light
   themes pair dark accents with automatic contrast-aware status/selection
   text.  Try `:theme latte` for Catppuccin Latte.  The kshell flagships are
-  here too — `stark`, `arcane`, `neon`, `eclipse`, `abyss` — and
+  here too — `stark`, `arcane`, `neon`, `eclipse`, `abyss`, `forge`,
+  `frost`, `phosphor`, `sakura`, `tempest` — and
   `theme = "kshell"` (or `:theme kshell`) makes ked wear whatever theme the
   kshell desktop has on, switching along with it
 - **Theme selector** — `Ctrl+T` list with live preview, Enter applies,
@@ -168,6 +169,11 @@ all in the alternate screen.
   | **eclipse** | twinkling stars, shooting stars | the eclipse, corona breathing, a diamond flare | stardust | letters burn into falling embers | the corona flashes outward |
   | **abyss** | rising bubbles, fish (`><>`) | the seabed with swaying kelp | bubbles | letters sink, bubbles escape | a triple sonar ping |
   | **stark** | HUD lattice, scan lines | a turning arc reactor | HUD ticks | letters fall as hex | a scan beam and a pulse |
+  | **forge** | embers rising, spark showers | an anvil on a lava floor throwing sparks, the forge burning | sparks flung up, falling | letters melt and run, embers lift | a hammer blow: a shock ring and sparks |
+  | **frost** | snow, the aurora passing over | the aurora over icy peaks, snow falling | flakes drifting down | letters freeze, then shatter | a freeze spreads out, snow falls |
+  | **phosphor** | hex flickering in the margin, a refresh bar | an oscilloscope in a ruled box, hex and a cursor | the beam's afterglow | letters scramble to hex and fade | the tube refreshes |
+  | **sakura** | petals on the breeze, gusts | a moon, a flowering branch, petals falling to a pond | petals lifted off | letters blow away as petals | a ring of blossom, petals thrown out |
+  | **tempest** | slanting rain, lightning in the margin | a storm at sea, a lighthouse, a strike | crackle | letters jolt and burn out | lightning down the screen, a flash |
 
   Yanks glow and fizz, pastes glow, undo/redo sweep, entering insert mode
   flares, and long jumps leave a comet trail.  Effects only ever land on

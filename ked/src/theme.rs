@@ -104,6 +104,11 @@ pub enum ThemeKind {
     Neon,
     Eclipse,
     Abyss,
+    Forge,
+    Frost,
+    Phosphor,
+    Sakura,
+    Tempest,
 }
 
 impl ThemeKind {
@@ -169,6 +174,11 @@ impl ThemeKind {
             ThemeKind::Neon => neon(),
             ThemeKind::Eclipse => eclipse(),
             ThemeKind::Abyss => abyss(),
+            ThemeKind::Forge => forge(),
+            ThemeKind::Frost => frost(),
+            ThemeKind::Phosphor => phosphor(),
+            ThemeKind::Sakura => sakura(),
+            ThemeKind::Tempest => tempest(),
         }
     }
 
@@ -234,6 +244,11 @@ impl ThemeKind {
             ThemeKind::Neon => "neon",
             ThemeKind::Eclipse => "eclipse",
             ThemeKind::Abyss => "abyss",
+            ThemeKind::Forge => "forge",
+            ThemeKind::Frost => "frost",
+            ThemeKind::Phosphor => "phosphor",
+            ThemeKind::Sakura => "sakura",
+            ThemeKind::Tempest => "tempest",
         }
     }
 
@@ -299,6 +314,11 @@ impl ThemeKind {
             ThemeKind::Neon,
             ThemeKind::Eclipse,
             ThemeKind::Abyss,
+            ThemeKind::Forge,
+            ThemeKind::Frost,
+            ThemeKind::Phosphor,
+            ThemeKind::Sakura,
+            ThemeKind::Tempest,
         ]
     }
 
@@ -398,6 +418,11 @@ impl ThemeKind {
             "neon" | "cyberpunk" => Some(ThemeKind::Neon),
             "eclipse" | "solar-slate" => Some(ThemeKind::Eclipse),
             "abyss" | "deep-sea" => Some(ThemeKind::Abyss),
+            "forge" | "smithy" => Some(ThemeKind::Forge),
+            "frost" | "aurora-night" => Some(ThemeKind::Frost),
+            "phosphor" | "green-screen" | "crt" => Some(ThemeKind::Phosphor),
+            "sakura" | "blossom" => Some(ThemeKind::Sakura),
+            "tempest" | "storm" | "thunderstorm" => Some(ThemeKind::Tempest),
             _            => None,
         }
     }
@@ -2049,7 +2074,7 @@ mod tests {
 
     #[test]
     fn every_theme_is_constructible_and_named() {
-        assert_eq!(ThemeKind::all().len(), 59);
+        assert_eq!(ThemeKind::all().len(), 64);
         for k in ThemeKind::all() {
             let _ = k.theme();
             assert_eq!(ThemeKind::from_str(k.name()), Some(*k), "{}", k.name());
@@ -2283,5 +2308,155 @@ fn abyss() -> Theme {
         property:      fg(Color::Rgb(0xd2, 0xf4, 0xf1)),
         operator:      fg(Color::Rgb(0x7f, 0xf3, 0xe9)),
         punctuation:   fg(Color::Rgb(0x3f, 0x6e, 0x7a)),
+    }
+}
+
+fn forge() -> Theme {
+    // A smithy at night: molten orange keywords, white-gold types, cooled
+    // steel strings, ember-red numbers on soot. Same palette as the kitty,
+    // nvim and kshell Forge themes.
+    Theme {
+        fg:            Color::Rgb(0xf6, 0xe7, 0xd8),
+        bg:            Color::Rgb(0x14, 0x0d, 0x09),
+        selection_bg:  Color::Rgb(0x3a, 0x24, 0x14),
+        line_number:   Style::new().fg(Color::Rgb(0x7d, 0x61, 0x52)),
+        tilde:         Style::new().fg(Color::Rgb(0x2e, 0x1e, 0x14)),
+        status_bg:     Color::Rgb(0x24, 0x17, 0x0f),
+        status_fg:     Color::Rgb(0xf6, 0xe7, 0xd8),
+        border:        Color::Rgb(0xff, 0x7a, 0x1a),
+        keyword:       fg_bold(Color::Rgb(0xff, 0x7a, 0x1a)),
+        builtin:       fg(Color::Rgb(0xff, 0xa4, 0x5c)),
+        rstype:        fg_bold(Color::Rgb(0xff, 0xd2, 0x7a)),
+        function:      fg(Color::Rgb(0xff, 0xf3, 0xe0)),
+        lifetime:      fg_italic(Color::Rgb(0xe0, 0x7a, 0x9a)),
+        string:        fg(Color::Rgb(0x8f, 0xb4, 0xd0)),
+        fstring_prefix:fg_bold(Color::Rgb(0xb4, 0xcf, 0xe3)),
+        comment:       fg_italic(Color::Rgb(0x7d, 0x61, 0x52)),
+        number:        fg(Color::Rgb(0xff, 0x4a, 0x3d)),
+        constant:      fg_bold(Color::Rgb(0xff, 0xe4, 0xab)),
+        decorator:     fg_italic(Color::Rgb(0xb8, 0xd4, 0x6a)),
+        property:      fg(Color::Rgb(0xf6, 0xe7, 0xd8)),
+        operator:      fg(Color::Rgb(0xff, 0xa4, 0x5c)),
+        punctuation:   fg(Color::Rgb(0x7d, 0x61, 0x52)),
+    }
+}
+
+fn frost() -> Theme {
+    // The polar night: glacier-blue keywords, aurora-green types, aurora-pink
+    // strings, low-sun gold numbers. Same palette as the kitty, nvim and
+    // kshell Frost themes.
+    Theme {
+        fg:            Color::Rgb(0xe6, 0xf4, 0xff),
+        bg:            Color::Rgb(0x07, 0x10, 0x1b),
+        selection_bg:  Color::Rgb(0x1c, 0x35, 0x50),
+        line_number:   Style::new().fg(Color::Rgb(0x5a, 0x75, 0x90)),
+        tilde:         Style::new().fg(Color::Rgb(0x1a, 0x2a, 0x3e)),
+        status_bg:     Color::Rgb(0x12, 0x20, 0x33),
+        status_fg:     Color::Rgb(0xe6, 0xf4, 0xff),
+        border:        Color::Rgb(0xa6, 0xe1, 0xff),
+        keyword:       fg_bold(Color::Rgb(0xa6, 0xe1, 0xff)),
+        builtin:       fg(Color::Rgb(0x7f, 0xe7, 0xf2)),
+        rstype:        fg_bold(Color::Rgb(0x74, 0xf7, 0xb5)),
+        function:      fg(Color::Rgb(0xff, 0xff, 0xff)),
+        lifetime:      fg_italic(Color::Rgb(0xc7, 0x9b, 0xff)),
+        string:        fg(Color::Rgb(0xff, 0x9b, 0xd2)),
+        fstring_prefix:fg_bold(Color::Rgb(0xff, 0xc2, 0xe3)),
+        comment:       fg_italic(Color::Rgb(0x5a, 0x75, 0x90)),
+        number:        fg(Color::Rgb(0xf2, 0xe3, 0x9a)),
+        constant:      fg_bold(Color::Rgb(0xff, 0xf2, 0xc2)),
+        decorator:     fg_italic(Color::Rgb(0xc7, 0x9b, 0xff)),
+        property:      fg(Color::Rgb(0xcd, 0xee, 0xff)),
+        operator:      fg(Color::Rgb(0xa6, 0xe1, 0xff)),
+        punctuation:   fg(Color::Rgb(0x5a, 0x75, 0x90)),
+    }
+}
+
+fn phosphor() -> Theme {
+    // A green-screen terminal: P1 phosphor keywords, pale afterglow types,
+    // cool green strings, the amber warning lamp for numbers. Same palette
+    // as the kitty, nvim and kshell Phosphor themes.
+    Theme {
+        fg:            Color::Rgb(0xb4, 0xf5, 0xc6),
+        bg:            Color::Rgb(0x02, 0x0a, 0x05),
+        selection_bg:  Color::Rgb(0x0f, 0x3a, 0x1e),
+        line_number:   Style::new().fg(Color::Rgb(0x2e, 0x6b, 0x44)),
+        tilde:         Style::new().fg(Color::Rgb(0x0f, 0x2a, 0x18)),
+        status_bg:     Color::Rgb(0x0a, 0x1f, 0x12),
+        status_fg:     Color::Rgb(0xb4, 0xf5, 0xc6),
+        border:        Color::Rgb(0x39, 0xff, 0x7a),
+        keyword:       fg_bold(Color::Rgb(0x39, 0xff, 0x7a)),
+        builtin:       fg(Color::Rgb(0x8c, 0xff, 0xb0)),
+        rstype:        fg_bold(Color::Rgb(0xc8, 0xff, 0xd8)),
+        function:      fg(Color::Rgb(0xe8, 0xff, 0xef)),
+        lifetime:      fg_italic(Color::Rgb(0xb4, 0xe8, 0x5a)),
+        string:        fg(Color::Rgb(0x7a, 0xff, 0xc8)),
+        fstring_prefix:fg_bold(Color::Rgb(0xb8, 0xff, 0xe2)),
+        comment:       fg_italic(Color::Rgb(0x2e, 0x6b, 0x44)),
+        number:        fg(Color::Rgb(0xff, 0xb0, 0x00)),
+        constant:      fg_bold(Color::Rgb(0xff, 0xd0, 0x66)),
+        decorator:     fg_italic(Color::Rgb(0x4a, 0xd6, 0xc2)),
+        property:      fg(Color::Rgb(0xb4, 0xf5, 0xc6)),
+        operator:      fg(Color::Rgb(0x8c, 0xff, 0xb0)),
+        punctuation:   fg(Color::Rgb(0x2e, 0x6b, 0x44)),
+    }
+}
+
+fn sakura() -> Theme {
+    // A garden at dusk in blossom season: petal-pink keywords, lantern-gold
+    // types, young-leaf strings, wisteria numbers on plum. Same palette as
+    // the kitty, nvim and kshell Sakura themes.
+    Theme {
+        fg:            Color::Rgb(0xfb, 0xef, 0xf4),
+        bg:            Color::Rgb(0x15, 0x0b, 0x12),
+        selection_bg:  Color::Rgb(0x3a, 0x1f, 0x30),
+        line_number:   Style::new().fg(Color::Rgb(0x8c, 0x6b, 0x80)),
+        tilde:         Style::new().fg(Color::Rgb(0x2e, 0x1a, 0x28)),
+        status_bg:     Color::Rgb(0x24, 0x13, 0x1f),
+        status_fg:     Color::Rgb(0xfb, 0xef, 0xf4),
+        border:        Color::Rgb(0xff, 0x8f, 0xb8),
+        keyword:       fg_bold(Color::Rgb(0xff, 0x8f, 0xb8)),
+        builtin:       fg(Color::Rgb(0xff, 0xb8, 0xd2)),
+        rstype:        fg_bold(Color::Rgb(0xff, 0xcb, 0x7a)),
+        function:      fg(Color::Rgb(0xff, 0xf6, 0xfa)),
+        lifetime:      fg_italic(Color::Rgb(0xc9, 0xb6, 0xff)),
+        string:        fg(Color::Rgb(0xa8, 0xd8, 0xa0)),
+        fstring_prefix:fg_bold(Color::Rgb(0xc8, 0xeb, 0xc2)),
+        comment:       fg_italic(Color::Rgb(0x8c, 0x6b, 0x80)),
+        number:        fg(Color::Rgb(0xa9, 0x8b, 0xff)),
+        constant:      fg_bold(Color::Rgb(0xff, 0xe1, 0xac)),
+        decorator:     fg_italic(Color::Rgb(0x8e, 0xd8, 0xd8)),
+        property:      fg(Color::Rgb(0xfb, 0xef, 0xf4)),
+        operator:      fg(Color::Rgb(0xff, 0xb8, 0xd2)),
+        punctuation:   fg(Color::Rgb(0x8c, 0x6b, 0x80)),
+    }
+}
+
+fn tempest() -> Theme {
+    // A thunderstorm at sea: storm-blue keywords, flash-white types, rain
+    // cyan strings, bolt-yellow numbers. Same palette as the kitty, nvim and
+    // kshell Tempest themes.
+    Theme {
+        fg:            Color::Rgb(0xe1, 0xe8, 0xf5),
+        bg:            Color::Rgb(0x08, 0x0a, 0x11),
+        selection_bg:  Color::Rgb(0x23, 0x2b, 0x48),
+        line_number:   Style::new().fg(Color::Rgb(0x56, 0x61, 0x7a)),
+        tilde:         Style::new().fg(Color::Rgb(0x1c, 0x22, 0x34)),
+        status_bg:     Color::Rgb(0x14, 0x1a, 0x28),
+        status_fg:     Color::Rgb(0xe1, 0xe8, 0xf5),
+        border:        Color::Rgb(0x8f, 0xa3, 0xff),
+        keyword:       fg_bold(Color::Rgb(0x8f, 0xa3, 0xff)),
+        builtin:       fg(Color::Rgb(0xb8, 0xc5, 0xff)),
+        rstype:        fg_bold(Color::Rgb(0xe6, 0xeb, 0xff)),
+        function:      fg(Color::Rgb(0xff, 0xff, 0xff)),
+        lifetime:      fg_italic(Color::Rgb(0xc5, 0x9b, 0xff)),
+        string:        fg(Color::Rgb(0x7f, 0xd6, 0xff)),
+        fstring_prefix:fg_bold(Color::Rgb(0xb0, 0xe7, 0xff)),
+        comment:       fg_italic(Color::Rgb(0x56, 0x61, 0x7a)),
+        number:        fg(Color::Rgb(0xff, 0xe4, 0x5c)),
+        constant:      fg_bold(Color::Rgb(0xff, 0xf0, 0x9a)),
+        decorator:     fg_italic(Color::Rgb(0xc5, 0x9b, 0xff)),
+        property:      fg(Color::Rgb(0xe1, 0xe8, 0xf5)),
+        operator:      fg(Color::Rgb(0xb8, 0xc5, 0xff)),
+        punctuation:   fg(Color::Rgb(0x56, 0x61, 0x7a)),
     }
 }
