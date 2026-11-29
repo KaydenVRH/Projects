@@ -58,7 +58,10 @@ class FrameOverlayPanel: NSPanel {
         frameScreen = screen
         backdrop = BackdropPanel(screen: screen)
         super.init(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
-        level = WindowLevel.surface
+        // Level with the bar and ordered in after it, so the rim runs over the
+        // bar's edge instead of disappearing behind it (the frame looked cut
+        // where the bar meets it). Click-through, so the bar still gets clicks.
+        level = WindowLevel.bar
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
