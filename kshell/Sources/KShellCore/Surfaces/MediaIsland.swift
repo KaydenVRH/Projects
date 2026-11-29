@@ -124,7 +124,9 @@ public final class MediaIslandPanel: NSPanel {
 
         super.init(
             contentRect: full,
-            styleMask: [.borderless],
+            // non-activating, so it can take the keys without the shell being
+            // granted the front (see OverlayPanel)
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
@@ -252,10 +254,8 @@ public final class MediaIslandPanel: NSPanel {
         if !isVisible { apply(.closed) }
         setSlack(animated)
 
-        Frontmost.claim()
-        // Activation is asynchronous — see OverlayPanel.takeKeyboard. A panel
-        // ordered front before the app is active never becomes key, and then
-        // takes no input at all.
+        // Ordering can land a turn late, and a key window asked for before it
+        // is on screen is refused — so ask again on the next turn.
         makeKeyAndOrderFront(nil)
         DispatchQueue.main.async { [weak self] in
             guard let self, self.isShown else { return }
@@ -322,7 +322,6 @@ public final class MediaIslandPanel: NSPanel {
         bloom.opacity = 0
         motion.jump(open: false)
         setSlack(false)
-        Frontmost.handBack()
     }
 
     /// Put the island, its outline and its glass at `pose`: widening along the

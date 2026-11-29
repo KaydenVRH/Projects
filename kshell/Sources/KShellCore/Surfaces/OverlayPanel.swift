@@ -178,10 +178,15 @@ public final class OverlayPanel: NSPanel {
                           petal: Sakura.active ? Sakura.panelPetal : 0,
                           bolt: Tempest.active ? Tempest.panelBolt : 0)
 
-        // A popup that doesn't take the keyboard must not activate the app when
-        // clicked, or a stray notification would steal the front from a terminal.
-        var styleMask: NSWindow.StyleMask = [.borderless]
-        if !takesKeyboard { styleMask.insert(.nonactivatingPanel) }
+        // Never activating, keyboard or not. A popup that doesn't take the
+        // keyboard must not activate the app when clicked, or a stray
+        // notification would steal the front from a terminal. And one that
+        // does takes it as a key window of an inactive app, the way Spotlight
+        // does: asking macOS to activate a background app from a keybind is
+        // refused as often as not (activation is cooperative now), and an
+        // inactive app's ordinary window can't become key — so the panel came
+        // up while the keys went on to the terminal.
+        let styleMask: NSWindow.StyleMask = [.borderless, .nonactivatingPanel]
 
         super.init(
             contentRect: shownFrame,
@@ -385,7 +390,6 @@ public final class OverlayPanel: NSPanel {
         Motion.reveal()
 
         if takesKeyboard {
-            Frontmost.claim()
             takeKeyboard()
         } else {
             // A notification card appears without taking anything: no key
@@ -453,13 +457,10 @@ public final class OverlayPanel: NSPanel {
         isShown ? hide(animated: animated) : show(animated: animated)
     }
 
-    /// Put this panel in front and make it the key window.
-    ///
-    /// `NSApp.activate` is asynchronous: the `makeKey()` issued in the same turn
-    /// is dropped, so the panel appears while the shell is the active app with
-    /// no key window at all. Every keystroke then goes nowhere and nothing in
-    /// the panel gains focus — it looks alive and takes nothing. Re-assert on
-    /// the next turn, and again when activation actually lands.
+    /// Put this panel in front and make it the key window — without the app
+    /// becoming active, which a non-activating panel doesn't need. Re-assert
+    /// on the next turns (see `reassertKey`), and again if the app does
+    /// become active, say from a click on the bar.
     private func takeKeyboard() {
         reassertKey()
         if activationObserver == nil {
@@ -503,8 +504,8 @@ public final class OverlayPanel: NSPanel {
         bloom.opacity = 0
         motion.jump(open: false)
         setSlack(false)
-        // The keyboard came with us; give it back now the panel is gone.
-        if takesKeyboard { Frontmost.handBack() }
+        // The app the keys came from never stopped being the active one, so
+        // they go straight back to it once this key window is gone.
     }
 
     /// Put the panel where the springs have it: a pill swelling out of the

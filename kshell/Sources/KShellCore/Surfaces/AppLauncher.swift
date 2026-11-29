@@ -105,10 +105,6 @@ public final class AppLauncher {
                             onClose()
                             return
                         }
-                        // The app being launched (or the browser) takes the
-                        // front by itself; the shell should not pull it back to
-                        // whatever was active before the launcher opened.
-                        Frontmost.forget()
                         if item.id.hasPrefix(AppLauncher.webPrefix), let url = URL(string: String(item.id.dropFirst(AppLauncher.webPrefix.count))) {
                             NSWorkspace.shared.open(url)
                         } else {

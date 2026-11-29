@@ -3,9 +3,18 @@ import KShellCore
 import SwiftUI
 
 let arguments = CommandLine.arguments
-let app = NSApplication.shared
-// `.accessory` = no Dock icon, no app menu — a background "shell" process.
-app.setActivationPolicy(.accessory)
+
+// The commands that only pass a message to the running shell (what keybinds
+// run) must not become an application themselves: `NSApplication.shared`
+// checks in with the WindowServer as an app carrying the shell's own bundle
+// id, right as the shell is asking to take the keyboard — and the shell's
+// panels came up without it.
+let messaging: Set<String> = ["trigger", "reload", "notify", "notifications", "notification", "theme",
+                              "--version", "-v", "--help", "-h"]
+if arguments.count < 2 || !messaging.contains(arguments[1]) {
+    // `.accessory` = no Dock icon, no app menu — a background "shell" process.
+    NSApplication.shared.setActivationPolicy(.accessory)
+}
 
 func fail(_ message: String, code: Int32 = 2) -> Never {
     FileHandle.standardError.write(Data((message + "\n").utf8))
@@ -402,4 +411,4 @@ for sig in [SIGTERM, SIGINT, SIGHUP] {
     signalSources.append(source)
 }
 
-app.run()
+NSApplication.shared.run()
