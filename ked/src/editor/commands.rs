@@ -180,13 +180,6 @@ impl Editor {
                     }
                 }
             }
-            // :hermes [new] — open the chat pane (new = fresh session)
-            "hermes" => {
-                if parts.len() > 1 && parts[1] == "new" {
-                    self.hermes.new_session();
-                }
-                self.open_hermes();
-            }
             // :theme <name> — switch theme
             "theme" if parts.len() > 1 => {
                 let name = parts[1].to_lowercase();

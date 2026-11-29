@@ -52,7 +52,6 @@ use ratatui::{
 
 use crate::highlight;
 use crate::shell::ShellProcess;
-use crate::hermes::{Chat, Role};
 use crate::config::Config;
 use crate::theme::{Theme, ThemeKind};
 use crate::finder::Finder;
@@ -64,7 +63,6 @@ use crate::filetree::{FileTree, file_icon as ft_icon};
 mod modes;
 mod overlays;
 mod pty;
-mod hermes_pane;
 mod commands;
 mod images;
 mod planner;
@@ -104,7 +102,6 @@ pub enum State {
     Music,   // music player picker (Ctrl+M)
     Theme,   // theme selector (Ctrl+T)
     Shell,   // pop-up shell (Ctrl+J) — handled in main.rs
-    Hermes,  // Hermes chat pane (Ctrl+Shift+H, :hermes)
     Visual,  // visual mode: selecting text with movement keys
     Search,  // typing a / search query on the status line
     FileTree,// file tree panel (Ctrl+F)
@@ -304,9 +301,6 @@ pub struct Editor {
     // ── music player (Ctrl+M) ──
     pub music_player: MusicPlayer,
 
-    // ── Hermes chat (Ctrl+Shift+H, `:hermes`) ──
-    pub hermes: Chat,
-
     // ── file ──
     pub filename: Option<String>,
     pub modified: bool,
@@ -487,11 +481,6 @@ impl Editor {
             run_output: String::new(),
             run_scroll: 0,
             music_player: MusicPlayer::new(),
-            hermes: Chat::new(
-                std::env::current_dir().unwrap_or_default(),
-                cfg.hermes.command.clone(),
-                cfg.hermes.model.clone(),
-            ),
             filename,
             last_mtime,
             modified: false,
@@ -614,12 +603,6 @@ impl Editor {
             return self.handle_shell_state(key);
         }
 
-        // The Hermes pane owns every key while it is open: characters go into
-        // the message line, Esc leaves, Ctrl+C stops a running turn.
-        if self.state == State::Hermes {
-            return self.handle_hermes_state(key);
-        }
-
         // Clear any flash message on the next keypress.
         self.flash = None;
 
@@ -676,18 +659,6 @@ impl Editor {
             return true;
         }
 
-        // Ctrl+Shift+H = Hermes chat (toggles). Terminals differ on how they
-        // report the shift — some fold it into an uppercase character — so
-        // accept either form; `:hermes` is always available.
-        if matches!(key.code, KeyCode::Char('h') | KeyCode::Char('H'))
-            && key.modifiers.contains(KeyModifiers::CONTROL)
-            && (key.modifiers.contains(KeyModifiers::SHIFT)
-                || matches!(key.code, KeyCode::Char('H')))
-        {
-            self.toggle_hermes();
-            return true;
-        }
-
         // If an overlay is active (command bar, finder, run, music,
         // theme), dispatch to the overlay handler first.
         // Visual is handled after global keybindings (below).
@@ -706,7 +677,6 @@ impl Editor {
             State::Planner => return self.handle_planner_state(key),
             State::Normal => {}
             State::Shell => {}
-            State::Hermes => {}
             State::Visual => {}
         }
 
@@ -937,8 +907,6 @@ impl Editor {
     /// file if it changed on disk (only when there are no unsaved edits).
     pub fn tick(&mut self) {
         self.music_player.poll();
-        // Fold any Hermes chat events that arrived since the last frame.
-        self.hermes.poll();
         // When the background file scan finishes, re-run the current
         // query so results appear without another keypress.
         if self.finder.poll() {

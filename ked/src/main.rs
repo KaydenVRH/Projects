@@ -24,7 +24,6 @@ mod editor;
 mod filetree;
 mod finder;
 mod graphics;
-mod hermes;
 mod highlight;
 mod keymap;
 mod memory;

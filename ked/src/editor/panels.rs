@@ -416,11 +416,6 @@ impl Editor {
             )),
             Line::from("  :keys shows the full effective keymap   :theme <name> switch theme"),
             Line::from(""),
-            Line::from(Span::styled("Hermes", theme.keyword)),
-            Line::from("  ctrl+shift+h or :hermes chat   :hermes new fresh session"),
-            Line::from("  in chat: enter send · shift+enter newline · ctrl+o attach file"),
-            Line::from("  ctrl+y copy answer · ctrl+i insert answer · ctrl+u/d scroll · esc close"),
-            Line::from(""),
             Line::from(Span::styled("Memories", theme.keyword)),
             Line::from(format!(
                 "  {} remember   {} dashboard   :mem <text>   :today journal",

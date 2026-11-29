@@ -50,8 +50,6 @@ impl Editor {
         true
     }
 
-    // ── Hermes chat (Ctrl+Shift+H, `:hermes`) ──────────────────────
-
     pub(super) fn render_shell(&mut self, f: &mut Frame, area: Rect) {
         let theme = self.theme.theme();
         // The shell is the one oversized overlay: it's a real

@@ -18,8 +18,6 @@ pub(super) fn modal_rect(area: Rect, w_pct: f32, h_pct: f32) -> Rect {
     Rect::new((area.width - w) / 2, (area.height - h) / 2, w, h)
 }
 
-/// Spinner frames for the chat title while a turn is running.
-pub(super) const SPINNER: [&str; 4] = ["◐", "◓", "◑", "◒"];
 
 /// The one uniform overlay frame: bordered, with a scrolling title.
 pub(super) fn overlay_block<'a>(title: &str, frame: u64, animated: bool, theme: &Theme) -> Block<'a> {

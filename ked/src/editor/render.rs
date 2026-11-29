@@ -405,10 +405,9 @@ impl Editor {
                 .min(status_area.x + status_area.width.saturating_sub(1));
             self.cursor_screen = Some((x, status_area.y));
             f.set_cursor_position(Position::new(x, status_area.y));
-        } else if self.state == State::Shell || self.state == State::Hermes {
-            // These overlays set (or hide) the cursor themselves; parking the
-            // buffer cursor here as well would drag the caret back out of the
-            // popup — which is what made the chat's message line look broken.
+        } else if self.state == State::Shell {
+            // The shell sets (or hides) the cursor itself; parking the buffer
+            // cursor here as well would drag the caret back out of the popup.
             self.cursor_screen = None;
         } else if is_splash {
             self.cursor_screen = Some((0, 0));
@@ -448,7 +447,6 @@ impl Editor {
             State::Theme => self.render_theme(f, area, &theme),
             State::Run => self.render_run(f, area, &theme),
             State::Shell => self.render_shell(f, area),
-            State::Hermes => self.render_hermes(f, area),
             State::FileTree => {
                 if let Some(tree_area) = tree_area {
                     self.render_filetree(f, tree_area, &theme);
@@ -880,7 +878,6 @@ impl Editor {
             ("Ctrl+P", "find file"),
             ("Ctrl+F", "file tree"),
             ("Ctrl+J", "terminal"),
-            ("Ctrl+Shift+H", "hermes"),
             ("Ctrl+M", "music"),
             ("Ctrl+T", "theme"),
             ("Ctrl+E", "run"),

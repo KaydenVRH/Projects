@@ -2,56 +2,6 @@
 
 use super::*;
 
-/// Word-wrap `text` to `width` columns, keeping blank lines.
-///
-/// The chat transcript has no `Wrap` widget because wrapped lines need their
-/// own prefix and style per message, and a word longer than the pane still has
-/// to be broken or it would run off the edge.
-pub(super) fn wrap_text(text: &str, width: usize) -> Vec<String> {
-    let width = width.max(8);
-    let mut out: Vec<String> = Vec::new();
-    let push_long = |word: &str, out: &mut Vec<String>| {
-        let chars: Vec<char> = word.chars().collect();
-        for chunk in chars.chunks(width) {
-            out.push(chunk.iter().collect());
-        }
-    };
-    for line in text.split('\n') {
-        if line.trim().is_empty() {
-            out.push(String::new());
-            continue;
-        }
-        let mut cur = String::new();
-        for word in line.split_whitespace() {
-            let wlen = word.chars().count();
-            if cur.is_empty() {
-                if wlen > width {
-                    push_long(word, &mut out);
-                } else {
-                    cur.push_str(word);
-                }
-            } else if cur.chars().count() + 1 + wlen <= width {
-                cur.push(' ');
-                cur.push_str(word);
-            } else {
-                out.push(std::mem::take(&mut cur));
-                if wlen > width {
-                    push_long(word, &mut out);
-                } else {
-                    cur.push_str(word);
-                }
-            }
-        }
-        if !cur.is_empty() {
-            out.push(cur);
-        }
-    }
-    if out.is_empty() {
-        out.push(String::new());
-    }
-    out
-}
-
 /// Approximate terminal cell width of a character (wcwidth).
 /// ASCII is 1 cell, combining marks are 0, East Asian wide/fullwidth
 /// characters and common emoji are 2.  Good enough to keep the

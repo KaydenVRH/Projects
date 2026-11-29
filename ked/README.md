@@ -59,17 +59,6 @@ all in the alternate screen.
   Full-screen programs work properly (htop, btop, vim, less, fzf, …):
   a real terminal emulator handles cursor addressing, the alternate
   screen, scrolling, colours and resizing.  Type `exit` to close
-- **Hermes chat** — `Ctrl+Shift+H` (or `:hermes`) opens a chat with the
-  Hermes agent, running in the directory of the file you have open.  It
-  streams: answers appear as they are written, and tool calls show up as
-  they happen (`⚙ terminal  git status` → `↳ ok · 139 ms · clean`).
-  The conversation keeps its context across turns, so a follow-up question
-  still knows what you asked before — and it survives restarting ked, which
-  brings the transcript back with it.  `Ctrl+O` drops the path of the file
-  you are editing into the message, `Shift+Enter` starts a new line,
-  `Ctrl+Y` copies the last answer, `Ctrl+I` inserts it into the buffer at
-  the cursor, `Ctrl+N` starts a fresh session, `Esc` closes (and cancels a
-  turn that is still running)
 - **Run code** — `Ctrl+E` runs the buffer: `.py` via `python3`,
   `.rs` via `rustc`, `.c`/`.h` via `cc`, `.go` via `go run`; output
   appears in an overlay
@@ -213,7 +202,6 @@ Run `:keys` inside ked to see the effective map.
 | `Ctrl+Shift+N` | remember something (quick capture) |
 | `Ctrl+Shift+M` | memories / reminders dashboard |
 | `Ctrl+Shift+A` | planner / month calendar |
-| `Ctrl+Shift+H` | Hermes chat |
 | `Ctrl+S` | save |
 | `Ctrl+C` | quit — or, from insert/visual mode, step back to normal mode first |
 | `Ctrl+Shift+V` | paste the clipboard image into the buffer as `![](img-….png)` |
@@ -573,7 +561,6 @@ src/
     panels.rs     popup panels: music, themes, :sys, help, run output
     chrome.rs     shared modal sizing, borders and colour blending
     planner.rs    memories, quick notes, planner and reminders
-    hermes_pane.rs  the Hermes chat pane
     pty.rs        shell popup: key → byte encoding and drawing
     images.rs     kitty graphics for markdown and pasted images
     markdown.rs   markdown preview and concealed-syntax columns
@@ -591,7 +578,6 @@ src/
   music.rs      mpv-backed music player with auto-advance (Ctrl+M)
   memory.rs     notes / reminders / journal store + planner + LaunchAgent (Ctrl+Shift+N/M/A)
   shell.rs      real PTY + vt100 terminal emulator (Ctrl+J)
-  hermes.rs     Hermes chat: stream-json turns, transcript (Ctrl+Shift+H)
 ```
 
 ## Dependencies
