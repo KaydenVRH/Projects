@@ -31,7 +31,7 @@ it, search still works.
 
 ## Look
 
-yt-tui wears the five trademark looks shared with kshell, in true colour
+yt-tui wears the ten trademark looks shared with kshell, in true colour
 (`src/theme.rs`):
 
 | | Neon | Stark | Arcane | Eclipse | Abyss |
@@ -42,13 +42,22 @@ yt-tui wears the five trademark looks shared with kshell, in true colour
 | **Tags** | lean forward (`◢ … ◤`) | `[KEY]` readouts | glowing runestones | star-chart labels (`⟨ … ⟩`) | glowing pods |
 | **Empty screens** | a synthwave sun over a grid floor | an arc reactor | a magic circle of runes | an eclipse and its diamond ring | a jellyfish over the sea floor |
 
+| | Forge | Frost | Phosphor | Sakura | Tempest |
+|---|---|---|---|---|---|
+| **Feel** | a smithy at night | the polar night | a green-screen terminal | a garden in blossom | a thunderstorm at sea |
+| **Colours** | molten orange, white-gold, ember red | glacier blue, aurora green and pink | phosphor green, its afterglow, amber | petal pink, lantern gold, wisteria | storm blue, the flash, bolt yellow |
+| **Panels** | heavy plate, `▰ TITLE ▰` | faceted corners, `❄ Title ❅` | `+--+` boxes, `> TITLE█` | rounded, `❀ Title ✿` in italic | double-lined, `ϟ TITLE ϟ` |
+| **Tags** | stamped plates (`▐…▌`) | ice (`◇ … ◇`) | inverse video | blossoms (`❀…`) | charged (`⟦ … ⟧`) |
+| **Empty screens** | an anvil throwing sparks over lava | the aurora over icy peaks | a monitor with a trace and a hex dump | a branch across the moon over a pond | a storm, rain and a lighthouse |
+
 The logo, the tab you're on, LIVE and the key hints are all tags; the selected
 and playing titles and the progress bar run in the theme's gradient.
 
 **Which one:** by default (`theme = auto`) yt-tui follows whichever of the
-five kshell is wearing, live: switch kshell's theme and yt-tui changes with
+ten kshell is wearing, live: switch kshell's theme and yt-tui changes with
 it within a second. Any other kshell theme keeps the last one. `theme = neon`
-(or `stark`, `arcane`, `eclipse`, `abyss`) in the config, or `--theme`, keeps one; `t` cycles them
+(or `stark`, `arcane`, `eclipse`, `abyss`, `forge`, `frost`, `phosphor`,
+`sakura`, `tempest`) in the config, or `--theme`, keeps one; `t` cycles them
 for the session.
 
 The terminal's own background is left alone.

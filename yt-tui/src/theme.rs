@@ -1,4 +1,4 @@
-//! The five trademark looks, shared with kshell:
+//! The ten trademark looks, shared with kshell:
 //!
 //! - **Neon** — a cyberpunk city on tape: hot magenta and electric cyan with
 //!   sunset yellow, tags that lean forward (◢ … ◤), panels with cut corners and
@@ -12,8 +12,18 @@
 //!   with its diamond ring on the empty screens.
 //! - **Abyss** — the deep sea: bioluminescent teal and jellyfish violet, `≋`
 //!   titles, tags in glowing pods, a jellyfish over the sea floor.
+//! - **Forge** — a smithy at night: molten orange and white-gold on soot,
+//!   heavy riveted panels, tags stamped into plates, an anvil throwing sparks.
+//! - **Frost** — the polar night: glacier blue, the aurora's green and pink,
+//!   panels with faceted corners, `❄` titles, the aurora over icy peaks.
+//! - **Phosphor** — a green-screen terminal: P1 green and amber, `+--+`
+//!   panels, `> prompt` titles, tags in inverse video, a monitor.
+//! - **Sakura** — a garden at dusk: petal pink, lantern gold, wisteria,
+//!   `❀` titles, a moonlit branch over a pond.
+//! - **Tempest** — a thunderstorm: storm blue, the flash and bolt yellow,
+//!   double-lined panels charged with `ϟ`, a storm at sea.
 //!
-//! By default the look follows whichever of the five kshell is wearing (its
+//! By default the look follows whichever of the ten kshell is wearing (its
 //! `[theme] name`), live; `theme = …` in the config, `--theme` or `t` pick one.
 //! True colour throughout; the background is left to the terminal.
 
@@ -34,10 +44,18 @@ pub enum Theme {
     Arcane,
     Eclipse,
     Abyss,
+    Forge,
+    Frost,
+    Phosphor,
+    Sakura,
+    Tempest,
 }
 
 impl Theme {
-    pub const ALL: [Theme; 5] = [Theme::Neon, Theme::Stark, Theme::Arcane, Theme::Eclipse, Theme::Abyss];
+    pub const ALL: [Theme; 10] = [
+        Theme::Neon, Theme::Stark, Theme::Arcane, Theme::Eclipse, Theme::Abyss,
+        Theme::Forge, Theme::Frost, Theme::Phosphor, Theme::Sakura, Theme::Tempest,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -46,6 +64,11 @@ impl Theme {
             Theme::Arcane => "Arcane",
             Theme::Eclipse => "Eclipse",
             Theme::Abyss => "Abyss",
+            Theme::Forge => "Forge",
+            Theme::Frost => "Frost",
+            Theme::Phosphor => "Phosphor",
+            Theme::Sakura => "Sakura",
+            Theme::Tempest => "Tempest",
         }
     }
 
@@ -57,6 +80,11 @@ impl Theme {
             "arcane" | "magic" => Some(Theme::Arcane),
             "eclipse" | "totality" | "celestial" => Some(Theme::Eclipse),
             "abyss" | "deep" | "deep sea" => Some(Theme::Abyss),
+            "forge" | "smithy" => Some(Theme::Forge),
+            "frost" | "polar" | "aurora" => Some(Theme::Frost),
+            "phosphor" | "crt" | "green screen" => Some(Theme::Phosphor),
+            "sakura" | "blossom" => Some(Theme::Sakura),
+            "tempest" | "storm" => Some(Theme::Tempest),
             _ => None,
         }
     }
@@ -208,10 +236,66 @@ fn palette() -> Palette {
             selected: Color::Rgb(6, 40, 52),
             ink: Color::Rgb(2, 12, 20),
         },
+        Theme::Forge => Palette {
+            accent: Color::Rgb(255, 122, 26),
+            highlight: Color::Rgb(255, 210, 122),
+            // ember red
+            mid: Color::Rgb(255, 59, 47),
+            text: Color::Rgb(246, 231, 216),
+            dim: Color::Rgb(125, 97, 82),
+            faint: Color::Rgb(62, 40, 28),
+            selected: Color::Rgb(58, 36, 20),
+            ink: Color::Rgb(20, 13, 9),
+        },
+        Theme::Frost => Palette {
+            accent: Color::Rgb(166, 225, 255),
+            highlight: Color::Rgb(116, 247, 181),
+            // the aurora's pink fringe
+            mid: Color::Rgb(255, 121, 198),
+            text: Color::Rgb(230, 244, 255),
+            dim: Color::Rgb(90, 117, 144),
+            faint: Color::Rgb(30, 48, 70),
+            selected: Color::Rgb(28, 53, 80),
+            ink: Color::Rgb(7, 16, 27),
+        },
+        Theme::Phosphor => Palette {
+            accent: Color::Rgb(57, 255, 122),
+            highlight: Color::Rgb(200, 255, 216),
+            // the warning lamp
+            mid: Color::Rgb(255, 176, 0),
+            text: Color::Rgb(180, 245, 198),
+            dim: Color::Rgb(46, 107, 68),
+            faint: Color::Rgb(15, 42, 24),
+            selected: Color::Rgb(15, 58, 30),
+            ink: Color::Rgb(2, 10, 5),
+        },
+        Theme::Sakura => Palette {
+            accent: Color::Rgb(255, 143, 184),
+            highlight: Color::Rgb(255, 203, 122),
+            // wisteria
+            mid: Color::Rgb(169, 139, 255),
+            text: Color::Rgb(251, 239, 244),
+            dim: Color::Rgb(140, 107, 128),
+            faint: Color::Rgb(58, 34, 50),
+            selected: Color::Rgb(58, 31, 48),
+            ink: Color::Rgb(21, 11, 18),
+        },
+        Theme::Tempest => Palette {
+            accent: Color::Rgb(143, 163, 255),
+            highlight: Color::Rgb(230, 235, 255),
+            // bolt yellow
+            mid: Color::Rgb(255, 228, 92),
+            text: Color::Rgb(225, 232, 245),
+            dim: Color::Rgb(86, 97, 122),
+            faint: Color::Rgb(32, 38, 58),
+            selected: Color::Rgb(35, 43, 72),
+            ink: Color::Rgb(8, 10, 17),
+        },
     }
 }
 
-/// The main colour: magenta, ice blue, violet, gold, teal.
+/// The main colour: magenta, ice blue, violet, gold, teal, molten orange,
+/// glacier blue, phosphor green, petal pink, storm blue.
 pub fn accent() -> Color {
     palette().accent
 }
@@ -251,6 +335,11 @@ pub fn mark() -> &'static str {
         Theme::Arcane => "✦",
         Theme::Eclipse => "☾",
         Theme::Abyss => "≋",
+        Theme::Forge => "▰▰",
+        Theme::Frost => "❄",
+        Theme::Phosphor => ">_",
+        Theme::Sakura => "❀",
+        Theme::Tempest => "ϟ",
     }
 }
 
@@ -262,6 +351,11 @@ pub fn cursor() -> (&'static str, &'static str) {
         Theme::Arcane => ("│", "✦"),
         Theme::Eclipse => ("│", "☾"),
         Theme::Abyss => ("│", "◉"),
+        Theme::Forge => ("▐", "▶"),
+        Theme::Frost => ("│", "❄"),
+        Theme::Phosphor => ("█", ">"),
+        Theme::Sakura => ("│", "❀"),
+        Theme::Tempest => ("┃", "ϟ"),
     }
 }
 
@@ -273,6 +367,11 @@ pub fn track() -> (&'static str, &'static str, &'static str) {
         Theme::Arcane => ("━", "✦", "┄"),
         Theme::Eclipse => ("━", "◐", "┈"),
         Theme::Abyss => ("━", "◉", "∙"),
+        Theme::Forge => ("━", "✶", "─"),
+        Theme::Frost => ("━", "❄", "┈"),
+        Theme::Phosphor => ("█", "▌", "░"),
+        Theme::Sakura => ("━", "❀", "┄"),
+        Theme::Tempest => ("━", "ϟ", "╌"),
     }
 }
 
@@ -300,6 +399,30 @@ const BRACKETS: border::Set = border::Set {
     vertical_right: "╎",
     horizontal_top: "─",
     horizontal_bottom: "─",
+};
+
+/// A gem's corners on fine lines, for Frost.
+const FACETS: border::Set = border::Set {
+    top_left: "◆",
+    top_right: "◆",
+    bottom_left: "◆",
+    bottom_right: "◆",
+    vertical_left: "│",
+    vertical_right: "│",
+    horizontal_top: "─",
+    horizontal_bottom: "─",
+};
+
+/// A terminal's own box drawing, for Phosphor.
+const ASCII: border::Set = border::Set {
+    top_left: "+",
+    top_right: "+",
+    bottom_left: "+",
+    bottom_right: "+",
+    vertical_left: "|",
+    vertical_right: "|",
+    horizontal_top: "-",
+    horizontal_bottom: "-",
 };
 
 /// A panel in the current look: lit when it has the keyboard, faint otherwise.
@@ -349,6 +472,46 @@ pub fn panel(title: impl Into<String>, focused: bool) -> Block<'static> {
                 Span::styled(" ∘ ", Style::new().fg(if focused { p.highlight } else { p.dim })),
             ],
         ),
+        Theme::Forge => (
+            border::THICK,
+            vec![
+                Span::styled(" ▰ ", Style::new().fg(if focused { p.mid } else { p.dim })),
+                Span::styled(title.trim().to_uppercase(), Style::new().fg(if focused { p.highlight } else { p.dim }).bold()),
+                Span::styled(" ▰ ", Style::new().fg(if focused { p.accent } else { p.dim })),
+            ],
+        ),
+        Theme::Frost => (
+            FACETS,
+            vec![
+                Span::styled(" ❄ ", Style::new().fg(if focused { p.accent } else { p.dim })),
+                Span::styled(title.trim().to_string(), Style::new().fg(if focused { p.text } else { p.dim })),
+                Span::styled(" ❅ ", Style::new().fg(if focused { p.highlight } else { p.dim })),
+            ],
+        ),
+        Theme::Phosphor => (
+            ASCII,
+            vec![
+                Span::styled(" > ", Style::new().fg(if focused { p.accent } else { p.dim })),
+                Span::styled(title.trim().to_uppercase(), Style::new().fg(if focused { p.accent } else { p.dim }).bold()),
+                Span::styled(if focused { "█ " } else { "  " }, Style::new().fg(p.accent)),
+            ],
+        ),
+        Theme::Sakura => (
+            border::ROUNDED,
+            vec![
+                Span::styled(" ❀ ", Style::new().fg(if focused { p.accent } else { p.dim })),
+                Span::styled(title.trim().to_string(), Style::new().fg(if focused { p.text } else { p.dim }).italic()),
+                Span::styled(" ✿ ", Style::new().fg(if focused { p.highlight } else { p.dim })),
+            ],
+        ),
+        Theme::Tempest => (
+            border::DOUBLE,
+            vec![
+                Span::styled(" ϟ ", Style::new().fg(if focused { p.mid } else { p.dim })),
+                Span::styled(title.trim().to_uppercase(), Style::new().fg(if focused { p.highlight } else { p.dim }).bold().italic()),
+                Span::styled(" ϟ ", Style::new().fg(if focused { p.mid } else { p.dim })),
+            ],
+        ),
     };
     let mut block = Block::new().borders(Borders::ALL).border_set(set).border_style(edge);
     if !title.trim().is_empty() {
@@ -386,6 +549,28 @@ pub fn tag(text: impl Into<String>, colour: Color) -> Vec<Span<'static>> {
             Span::styled("◖", Style::new().fg(colour)),
             Span::styled(text, Style::new().fg(ink()).bg(colour).bold()),
             Span::styled("◗", Style::new().fg(colour)),
+        ],
+        Theme::Forge => vec![
+            Span::styled("▐", Style::new().fg(colour)),
+            Span::styled(text.trim().to_uppercase(), Style::new().fg(ink()).bg(colour).bold()),
+            Span::styled("▌", Style::new().fg(colour)),
+        ],
+        Theme::Frost => vec![
+            Span::styled("◇", Style::new().fg(colour)),
+            Span::styled(text, Style::new().fg(colour).bold()),
+            Span::styled("◇", Style::new().fg(colour)),
+        ],
+        Theme::Phosphor => vec![
+            Span::styled(format!(" {} ", text.trim().to_uppercase()), Style::new().fg(ink()).bg(colour).bold()),
+        ],
+        Theme::Sakura => vec![
+            Span::styled("❀", Style::new().fg(colour)),
+            Span::styled(text, Style::new().fg(colour).bold()),
+        ],
+        Theme::Tempest => vec![
+            Span::styled("⟦", Style::new().fg(colour)),
+            Span::styled(text.trim().to_uppercase(), Style::new().fg(colour).bold().italic()),
+            Span::styled("⟧", Style::new().fg(colour)),
         ],
     }
 }
@@ -446,13 +631,48 @@ pub fn logo() -> Vec<Span<'static>> {
             spans.push(Span::styled(" ∘ °", Style::new().fg(p.mid)));
             spans
         }
+        Theme::Forge => {
+            let mut spans = tag(" ▲ ", p.accent);
+            spans.push(Span::raw(" "));
+            spans.extend(gradient("YT-TUI", p.highlight, p.mid, Style::new().bold()));
+            spans.push(Span::styled("  ✶ ·", Style::new().fg(p.highlight)));
+            spans
+        }
+        Theme::Frost => {
+            let mut spans = vec![Span::styled("❄ ", Style::new().fg(p.accent).bold())];
+            spans.extend(gradient("y t · t u i", Color::Rgb(255, 255, 255), p.accent, Style::new()));
+            spans.push(Span::styled("  ❅ ·", Style::new().fg(p.highlight)));
+            spans
+        }
+        Theme::Phosphor => vec![
+            Span::styled("> ", Style::new().fg(p.accent).bold()),
+            Span::styled("YT-TUI", Style::new().fg(p.accent).bold()),
+            Span::styled("█", Style::new().fg(p.accent)),
+            Span::styled("  READY.", Style::new().fg(p.dim)),
+        ],
+        Theme::Sakura => {
+            let mut spans = vec![Span::styled("❀ ", Style::new().fg(p.accent).bold())];
+            spans.extend(gradient("yt-tui", p.accent, p.highlight, Style::new().italic()));
+            spans.push(Span::styled(" ✿ ·", Style::new().fg(p.mid)));
+            spans
+        }
+        Theme::Tempest => {
+            let mut spans = vec![Span::styled("ϟ ", Style::new().fg(p.mid).bold())];
+            spans.extend(gradient("YT//TUI", p.highlight, p.accent, Style::new().bold().italic()));
+            spans.push(Span::styled("  ╱╲╱", Style::new().fg(p.dim)));
+            spans
+        }
     }
 }
 
 /// A key hint: the key on a small tag, the label after it.
 pub fn hint(key: &str, what: &str) -> Vec<Span<'static>> {
     let mut spans = tag(key.to_string(), accent());
-    let label = if matches!(current(), Theme::Arcane | Theme::Abyss) { what.to_string() } else { what.to_uppercase() };
+    let label = match current() {
+        Theme::Arcane | Theme::Abyss | Theme::Frost | Theme::Sakura => what.to_string(),
+        Theme::Phosphor => what.to_lowercase(),
+        _ => what.to_uppercase(),
+    };
     spans.push(Span::styled(format!(" {label}   "), Style::new().fg(dim())));
     spans
 }
@@ -465,6 +685,11 @@ pub fn scene(width: u16) -> Vec<Line<'static>> {
         Theme::Arcane => magic_circle(width),
         Theme::Eclipse => eclipse(width),
         Theme::Abyss => jellyfish(width),
+        Theme::Forge => anvil(width),
+        Theme::Frost => polar_night(width),
+        Theme::Phosphor => monitor(width),
+        Theme::Sakura => moonlit_branch(width),
+        Theme::Tempest => storm(width),
     };
     // Every row the full width: centred as lines, the picture keeps its shape.
     let w = width.clamp(18, 44) as usize;
@@ -625,6 +850,94 @@ fn jellyfish(width: u16) -> Vec<Line<'static>> {
     ]
 }
 
+/// Rows of a picture, each in its own colours, centred as a block.
+fn picture(width: u16, rows: Vec<Vec<(&str, Color)>>, caption: Option<(&str, Color)>) -> Vec<Line<'static>> {
+    let w = width.clamp(18, 44) as usize;
+    let mut lines: Vec<Line<'static>> = rows
+        .into_iter()
+        .map(|parts| {
+            let len: usize = parts.iter().map(|(s, _)| s.chars().count()).sum();
+            let mut spans = vec![Span::raw(" ".repeat(w.saturating_sub(len) / 2))];
+            spans.extend(parts.into_iter().map(|(s, c)| Span::styled(s.to_string(), Style::new().fg(c))));
+            Line::from(spans)
+        })
+        .collect();
+    if let Some((text, colour)) = caption {
+        lines.push(Line::raw(""));
+        lines.push(centred(text, w, Style::new().fg(colour)));
+    }
+    lines
+}
+
+/// An anvil on a floor of lava, sparks flying off its face.
+fn anvil(width: u16) -> Vec<Line<'static>> {
+    let p = palette();
+    // every row 17 wide
+    picture(width, vec![
+        vec![("   ·  ✶  ·  ✶    ", p.highlight)],
+        vec![("  ✶   ·", p.highlight), ("╲│╱", p.mid), ("·   ·  ", p.highlight)],
+        vec![("▀▀▀▀▀", p.dim), ("█████████", p.accent), ("▀▀ ", p.dim)],
+        vec![("     ▀███████▀   ", p.dim)],
+        vec![("       █████     ", p.dim)],
+        vec![("     ▄███████▄   ", p.dim)],
+        vec![("≈≈≈≈≈≈≈≈≈≈≈≈≈≈≈≈≈", p.mid)],
+    ], Some(("▰ IRON IS HOT ▰", p.accent)))
+}
+
+/// The aurora over a range of icy peaks, a frozen lake below.
+fn polar_night(width: u16) -> Vec<Line<'static>> {
+    let p = palette();
+    picture(width, vec![
+        vec![("  ·  ❄    ·   ❅  ", p.text)],
+        vec![("░▒▒░░", p.highlight), ("▒▒▒░░", p.mid), ("░▒▒░░▒░", p.highlight)],
+        vec![("      ╱╲     ·   ", p.accent)],
+        vec![("  ╱╲ ╱  ╲  ╱╲    ", p.accent)],
+        vec![(" ╱  ╳    ╲╱  ╲   ", p.accent)],
+        vec![("╱  ╱ ╲   ╱    ╲  ", p.dim)],
+        vec![("═════════════════", p.faint)],
+    ], Some(("❄ the long night ❄", p.highlight)))
+}
+
+/// A monitor on its stand, a trace and a hex dump on its face.
+fn monitor(width: u16) -> Vec<Line<'static>> {
+    let p = palette();
+    picture(width, vec![
+        vec![("┌───────────────┐", p.dim)],
+        vec![("│", p.dim), (" > _           ", p.accent), ("│", p.dim)],
+        vec![("│", p.dim), (" ∿∿╱╲∿∿╱╲∿∿╱╲∿ ", p.highlight), ("│", p.dim)],
+        vec![("│", p.dim), (" 0F3A 77C1 9E2 ", p.accent), ("│", p.dim)],
+        vec![("└───────────────┘", p.dim)],
+        vec![("      ▀▀▀▀▀      ", p.faint)],
+    ], Some(("READY.", p.mid)))
+}
+
+/// A flowering branch across a full moon, petals falling to a pond.
+fn moonlit_branch(width: u16) -> Vec<Line<'static>> {
+    let p = palette();
+    let moon = Color::Rgb(255, 240, 225);
+    picture(width, vec![
+        vec![("  ✿     ·   ", p.accent), ("▄▄▄", moon), ("  ", p.accent)],
+        vec![("──", p.dim), ("❀", p.accent), ("───╮    ", p.dim), ("█████", moon), (" ", p.dim)],
+        vec![("  ❁   ", p.accent), ("╰─", p.dim), ("✿", p.accent), ("─  ", p.dim), ("▀▀▀", moon), ("  ", p.dim)],
+        vec![("    ·    ❀     · ", p.accent)],
+        vec![("  ❀   ·      ✿   ", p.accent)],
+        vec![("∽∽∽∽∽∽∽∽∽", p.mid), ("▬▬▬", moon), ("∽∽∽∽∽", p.mid)],
+    ], Some(("❀ in bloom ❀", p.highlight)))
+}
+
+/// A storm at sea: cloud, slanting rain, a lighthouse and its lamp.
+fn storm(width: u16) -> Vec<Line<'static>> {
+    let p = palette();
+    picture(width, vec![
+        vec![("▒▓▓▒░░▒▓▓▓▒░░▒▓▒░", p.dim)],
+        vec![("░▒▒░ ", p.dim), ("╲", p.accent), (" ░▒░", p.dim), ("╲", p.accent), ("  ░▒░ ", p.dim)],
+        vec![(" ╲   ╲", p.accent), ("│", p.mid), ("  ╲  ╲  ", p.accent), ("◆─", p.mid)],
+        vec![("   ╲  ╲   ╲    ", p.accent), ("█", p.text), (" ", p.accent)],
+        vec![(" ╲   ╱  ╲     ╲", p.accent), ("█", p.mid), (" ", p.accent)],
+        vec![("≈~≈≈~~≈≈~≈~~≈≈~≈≈", p.faint)],
+    ], Some(("ϟ STORM WARNING ϟ", p.mid)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -658,7 +971,8 @@ mod tests {
     #[test]
     fn scene_rows_line_up() {
         let _turn = LOOK.lock().unwrap_or_else(|e| e.into_inner());
-        for theme in [Theme::Stark, Theme::Arcane, Theme::Eclipse, Theme::Abyss] {
+        for theme in [Theme::Stark, Theme::Arcane, Theme::Eclipse, Theme::Abyss, Theme::Forge, Theme::Frost,
+                      Theme::Phosphor, Theme::Sakura, Theme::Tempest] {
             set(theme);
             let lines = scene(44);
             let widths: Vec<usize> = lines.iter().take(5).map(|l| l.width()).collect();
@@ -682,7 +996,9 @@ mod tests {
         assert_eq!(Theme::parse("auto"), None);
         assert_eq!(Theme::Neon.next(), Theme::Stark);
         assert_eq!(Theme::Arcane.next(), Theme::Eclipse);
-        assert_eq!(Theme::Abyss.next(), Theme::Neon);
+        assert_eq!(Theme::Abyss.next(), Theme::Forge);
+        assert_eq!(Theme::Tempest.next(), Theme::Neon);
+        assert_eq!(Theme::parse("storm"), Some(Theme::Tempest));
         assert_eq!(Theme::parse("Eclipse"), Some(Theme::Eclipse));
         assert_eq!(Theme::parse("deep sea"), Some(Theme::Abyss));
     }
