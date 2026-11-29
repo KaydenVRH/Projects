@@ -73,6 +73,8 @@ mod cells;
 mod prompt;
 mod markdown;
 mod sysstats;
+mod vim;
+mod git;
 #[cfg(test)]
 mod tests;
 
@@ -301,6 +303,12 @@ pub struct Editor {
     // ── music player (Ctrl+M) ──
     pub music_player: MusicPlayer,
 
+    // ── the vim grammar: pending keys, `.`, `;` ──
+    vim: vim::Vim,
+
+    // ── git change marks (gutter + context bar) ──
+    git: git::GitMarks,
+
     // ── file ──
     pub filename: Option<String>,
     pub modified: bool,
@@ -321,6 +329,9 @@ pub struct Editor {
 
     // ── theme ──
     pub theme: ThemeKind,
+    /// `theme = "kshell"`: wear the desktop's theme, checked every few
+    /// seconds (`None` when a fixed theme is configured).
+    pub(super) follow_kshell: Option<Instant>,
     /// Currently-highlighted row in the theme selector.
     pub theme_selected: usize,
     /// Scroll offset for the theme selector list.
@@ -410,7 +421,12 @@ impl Editor {
             (vec![String::new()], None, None)
         };
 
-        let theme = ThemeKind::from_str(&cfg.theme).unwrap_or(ThemeKind::Oxocarbon);
+        let follow = cfg.theme.eq_ignore_ascii_case("kshell");
+        let theme = if follow {
+            kshell_theme().unwrap_or(ThemeKind::Oxocarbon)
+        } else {
+            ThemeKind::from_str(&cfg.theme).unwrap_or(ThemeKind::Oxocarbon)
+        };
         let keymap = Keymap::from_config(cfg);
         let startup_flash = match keymap.warnings() {
             [] => None,
@@ -481,6 +497,8 @@ impl Editor {
             run_output: String::new(),
             run_scroll: 0,
             music_player: MusicPlayer::new(),
+            vim: vim::Vim::default(),
+            git: git::GitMarks::default(),
             filename,
             last_mtime,
             modified: false,
@@ -490,6 +508,7 @@ impl Editor {
             selection_anchor: None,
             clipboard_text: String::new(),
             theme,
+            follow_kshell: follow.then(Instant::now),
             theme_selected: ThemeKind::all().iter().position(|t| *t == theme).unwrap_or(0),
             theme_scroll: 0,
             theme_query: String::new(),
@@ -843,17 +862,28 @@ impl Editor {
         }
 
         // Dispatch by visual state or editing mode, applying the
-        // configured bindings for that layer first.
-        let Some(key) = self.translate(mode_layer, key) else {
-            return true;
+        // configured bindings for that layer first — except in the middle of
+        // a vim command, where a key means itself (the `x` in `fx`).
+        let pending = self.state == State::Normal && self.mode == Mode::Normal && self.vim.pending();
+        let key = if pending { key } else {
+            let Some(key) = self.translate(mode_layer, key) else {
+                return true;
+            };
+            key
         };
         if self.state == State::Visual {
             return self.handle_visual_mode(key);
         }
-        match self.mode {
+        self.vim_settle();
+        let go_on = match self.mode {
             Mode::Normal => self.handle_normal_mode(key),
-            Mode::Insert => self.handle_insert_mode(key),
-        }
+            Mode::Insert => {
+                self.vim_record(key);
+                self.handle_insert_mode(key)
+            }
+        };
+        self.vim_settle();
+        go_on
     }
 
     /// Translate a key through a keymap layer.
@@ -922,6 +952,14 @@ impl Editor {
             self.check_reminders();
         }
         self.auto_reload();
+        self.update_git();
+        // Following kshell: pick up a theme switch on the desktop.
+        if self.follow_kshell.is_some_and(|t| t.elapsed() >= Duration::from_secs(2)) {
+            self.follow_kshell = Some(Instant::now());
+            if let Some(theme) = kshell_theme() {
+                self.theme = theme;
+            }
+        }
         // Non-blocking system stats: poll completed task or spawn a
         // new one (only while the dashboard is open).
         if let Some(ref task) = self.sys_task {
@@ -1283,47 +1321,67 @@ impl Editor {
         osc52_copy(&self.clipboard_text);
     }
 
-    /// Paste `text` after the cursor (`p`): multi-line text becomes
-    /// whole lines below the current one; single-line text inserts at
-    /// the cursor.
+    /// Paste `text` after the cursor (`p`).  Text ending in a newline is
+    /// whole lines (what `yy`, `dd` and `yap` copy) and goes below the
+    /// current line; anything else goes in after the cursor's character,
+    /// splitting the line if it has line breaks of its own.
     fn paste_after(&mut self, text: &str) {
         if text.is_empty() {
             return;
         }
-        self.save_undo();
-        if text.contains('\n') {
-            let pasted_lines: Vec<&str> = text.split('\n').collect();
-            for (i, line) in pasted_lines.iter().enumerate() {
-                self.lines.insert(self.cy + 1 + i, line.to_string());
-            }
-            self.cy += pasted_lines.len();
-            self.cx = 0;
-        } else {
-            let line = &mut self.lines[self.cy];
-            line.insert_str(self.cx, text);
-            self.cx += text.len();
+        if text.ends_with('\n') {
+            self.save_undo();
+            let at = self.cy + 1;
+            self.paste_lines(at, text);
+            return;
         }
-        self.modified = true;
-        self.clamp_scroll();
+        let len = self.lines[self.cy].len();
+        let at = if len == 0 { 0 } else { self.right_cx().min(len) };
+        self.paste_chars(at, text);
     }
 
-    /// Paste `text` before the cursor (`P`).
+    /// Paste `text` before the cursor (`P`): lines above, text at the cursor.
     fn paste_before(&mut self, text: &str) {
         if text.is_empty() {
             return;
         }
-        self.save_undo();
-        if text.contains('\n') {
-            let pasted_lines: Vec<&str> = text.split('\n').collect();
-            for (i, line) in pasted_lines.iter().enumerate() {
-                self.lines.insert(self.cy + i, line.to_string());
-            }
-            self.cx = 0;
-        } else {
-            let line = &mut self.lines[self.cy];
-            line.insert_str(self.cx, text);
-            self.cx += text.len();
+        if text.ends_with('\n') {
+            self.save_undo();
+            let at = self.cy;
+            self.paste_lines(at, text);
+            return;
         }
+        let at = self.cx;
+        self.paste_chars(at, text);
+    }
+
+    /// Whole lines in at row `at`; the cursor goes to the first of them.
+    fn paste_lines(&mut self, at: usize, text: &str) {
+        let body = text.strip_suffix('\n').unwrap_or(text);
+        for (i, line) in body.split('\n').enumerate() {
+            self.lines.insert(at + i, line.to_string());
+        }
+        self.cy = at;
+        self.cx = self.lines[at].len() - self.lines[at].trim_start().len();
+        self.modified = true;
+        self.clamp_scroll();
+    }
+
+    /// Text in at byte `at` of the cursor's line; the cursor ends on the
+    /// last character pasted.
+    fn paste_chars(&mut self, at: usize, text: &str) {
+        self.save_undo();
+        let tail = self.lines[self.cy].split_off(at);
+        let mut parts = text.split('\n');
+        self.lines[self.cy].push_str(parts.next().unwrap_or(""));
+        for part in parts {
+            self.cy += 1;
+            self.lines.insert(self.cy, part.to_string());
+        }
+        let line = &mut self.lines[self.cy];
+        let end = line.len();
+        line.push_str(&tail);
+        self.cx = if end > 0 { line.floor_char_boundary(end - 1) } else { 0 };
         self.modified = true;
         self.clamp_scroll();
     }
@@ -1378,7 +1436,12 @@ impl Editor {
                 self.state = State::Normal;
                 self.selection_anchor = None;
             }
-            self.paste_after(&text);
+            // Pasted lines go below the cursor's line, as they always have.
+            if text.contains('\n') && !text.ends_with('\n') {
+                self.paste_after(&(text + "\n"));
+            } else {
+                self.paste_after(&text);
+            }
         }
     }
 
@@ -1453,6 +1516,16 @@ impl Editor {
             (by, ay, bx, ax)
         }
     }
+}
+
+/// The theme kshell (the desktop shell) is wearing, if ked has one by that
+/// name: `name` in the `[theme]` section of its config.
+fn kshell_theme() -> Option<ThemeKind> {
+    let home = std::env::var_os("HOME")?;
+    let text = fs::read_to_string(Path::new(&home).join(".config/kshell/config.toml")).ok()?;
+    let table: toml::Table = text.parse().ok()?;
+    let name = table.get("theme")?.get("name")?.as_str()?;
+    ThemeKind::from_str(&name.to_lowercase().replace(' ', "-"))
 }
 
 /// Tell the terminal to copy `text` to the system clipboard via

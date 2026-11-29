@@ -188,6 +188,10 @@ pub(super) fn color_to_rgb(c: Color) -> Option<(u8, u8, u8)> {
     }
 }
 
+/// Added and changed lines, in the git gutter and the reload markers alike.
+pub(super) const GIT_ADDED: Color = Color::Rgb(0x7e, 0xd3, 0x86);
+pub(super) const GIT_CHANGED: Color = Color::Rgb(0xff, 0xc6, 0x6d);
+
 /// Right-gutter indicator for lines changed by an external reload:
 /// a green `▎` for added lines, amber for changed ones, fading out
 /// over a few seconds.
@@ -214,8 +218,8 @@ pub(super) fn decorate_change_marker(
         return;
     }
     let base = match kind {
-        LineChange::Added => Color::Rgb(0x7e, 0xd3, 0x86),   // green
-        LineChange::Changed => Color::Rgb(0xff, 0xc6, 0x6d),  // amber
+        LineChange::Added => GIT_ADDED,
+        LineChange::Changed => GIT_CHANGED,
         LineChange::None => return,
     };
     // Blend toward the background as the marker ages (skip on

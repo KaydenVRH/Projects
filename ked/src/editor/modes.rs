@@ -8,6 +8,11 @@ impl Editor {
     // ═══════════════════════════════════════════════════════════════
 
     pub(super) fn handle_normal_mode(&mut self, key: KeyEvent) -> bool {
+        // Counts, operators, motions, text objects and `.` (vim.rs).
+        if self.vim_normal(key) {
+            self.clamp_scroll();
+            return true;
+        }
         match key.code {
             // ── cursor motion ──
             KeyCode::Char('h') | KeyCode::Left => {
@@ -71,24 +76,6 @@ impl Editor {
                 self.cx = self.cx.min(self.lines[self.cy].len());
             }
 
-            // ── jump to first / last line ──
-            KeyCode::Char('g') => {
-                if self.cmd_buf == "g" {
-                    // gg: reset pending buffer first
-                } else {
-                    self.cmd_buf.clear();
-                }
-                self.cy = 0;
-                self.cx = 0;
-            }
-            KeyCode::Char('G') => {
-                self.cmd_buf.clear();
-                if !self.lines.is_empty() {
-                    self.cy = self.lines.len() - 1;
-                    self.cx = 0;
-                }
-            }
-
             // ── enter visual mode ──
             KeyCode::Char('v') => {
                 self.state = State::Visual;
@@ -135,52 +122,6 @@ impl Editor {
                 self.mode = Mode::Insert;
                 self.insert_saved = true; // snapshot already taken above
                 self.modified = true;
-            }
-
-            // ── delete char (x) ──
-            KeyCode::Char('x') => {
-                self.save_undo();
-                let line = &mut self.lines[self.cy];
-                if self.cx < line.len() {
-                    let pos = line.floor_char_boundary(self.cx);
-                    let ch = line[pos..].chars().next().unwrap();
-                    for _ in 0..ch.len_utf8() {
-                        line.remove(pos);
-                    }
-                    self.modified = true;
-                }
-            }
-
-            // ── delete line (dd) ──
-            KeyCode::Char('d') => {
-                self.save_undo();
-                if !self.lines.is_empty() {
-                    let removed = self.lines.remove(self.cy);
-                    self.set_clipboard(removed);
-                    self.modified = true;
-                    if self.lines.is_empty() {
-                        self.lines.push(String::new());
-                    }
-                    self.cy = min(self.cy, self.lines.len().saturating_sub(1));
-                    self.cx = min(self.cx, self.lines[self.cy].len());
-                }
-            }
-
-            // ── yank line (yy) ──
-            KeyCode::Char('y') => {
-                if !self.lines.is_empty() {
-                    self.set_clipboard(self.lines[self.cy].clone());
-                }
-            }
-
-            // ── paste (p / P) ──
-            KeyCode::Char('p') => {
-                let text = self.clipboard_text.clone();
-                self.paste_after(&text);
-            }
-            KeyCode::Char('P') => {
-                let text = self.clipboard_text.clone();
-                self.paste_before(&text);
             }
 
             // ── undo / redo ──

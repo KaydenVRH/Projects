@@ -389,6 +389,13 @@ impl Editor {
                 k("visual"), k("half_page_down"), k("half_page_up"), k("quit"),
             )),
             Line::from(""),
+            Line::from(Span::styled("Vim grammar", theme.keyword)),
+            Line::from("  [count] operator [count] motion|object   d c y > <   dd cc yy >> <<"),
+            Line::from("  motions: w b e W B E 0 ^ $ gg G f/t/F/T ; , % { }   3j  5G  d2w"),
+            Line::from("  objects: iw aw iW aW i\" a\" i' a' i( a( i{ a{ i[ a[ i< a< ip ap"),
+            Line::from("  x X D C s S J ~ r<c> p P * #   . repeats the last change"),
+            Line::from("  :s/old/new/gi  :%s/…  :a,bs/…   regex, $1 or & in the replacement"),
+            Line::from(""),
             Line::from(Span::styled("Buffers & Files", theme.keyword)),
             Line::from(format!(
                 "  {}/{} switch buffer   :bn/:bp switch buffer",

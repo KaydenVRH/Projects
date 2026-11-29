@@ -102,6 +102,8 @@ pub enum ThemeKind {
     Stark,
     Arcane,
     Neon,
+    Eclipse,
+    Abyss,
 }
 
 impl ThemeKind {
@@ -165,6 +167,8 @@ impl ThemeKind {
             ThemeKind::Stark => stark(),
             ThemeKind::Arcane => arcane(),
             ThemeKind::Neon => neon(),
+            ThemeKind::Eclipse => eclipse(),
+            ThemeKind::Abyss => abyss(),
         }
     }
 
@@ -228,6 +232,8 @@ impl ThemeKind {
             ThemeKind::Stark => "stark",
             ThemeKind::Arcane => "arcane",
             ThemeKind::Neon => "neon",
+            ThemeKind::Eclipse => "eclipse",
+            ThemeKind::Abyss => "abyss",
         }
     }
 
@@ -291,6 +297,8 @@ impl ThemeKind {
             ThemeKind::Stark,
             ThemeKind::Arcane,
             ThemeKind::Neon,
+            ThemeKind::Eclipse,
+            ThemeKind::Abyss,
         ]
     }
 
@@ -388,6 +396,8 @@ impl ThemeKind {
             "stark" | "ironman" | "iron-man" | "iron_man" => Some(ThemeKind::Stark),
             "arcane" | "magic" => Some(ThemeKind::Arcane),
             "neon" | "cyberpunk" => Some(ThemeKind::Neon),
+            "eclipse" | "solar-slate" => Some(ThemeKind::Eclipse),
+            "abyss" | "deep-sea" => Some(ThemeKind::Abyss),
             _            => None,
         }
     }
@@ -2039,7 +2049,7 @@ mod tests {
 
     #[test]
     fn every_theme_is_constructible_and_named() {
-        assert_eq!(ThemeKind::all().len(), 57);
+        assert_eq!(ThemeKind::all().len(), 59);
         for k in ThemeKind::all() {
             let _ = k.theme();
             assert_eq!(ThemeKind::from_str(k.name()), Some(*k), "{}", k.name());
@@ -2213,5 +2223,65 @@ fn neon() -> Theme {
         property:      fg(Color::Rgb(0xf5, 0xe6, 0xff)),
         operator:      fg(Color::Rgb(0xff, 0x6b, 0xb5)),
         punctuation:   fg(Color::Rgb(0x7a, 0x5c, 0x99)),
+    }
+}
+
+fn eclipse() -> Theme {
+    // Totality: gold corona keywords, moonlit blue types, Baily's-bead amber
+    // numbers on the deep night sky. Same palette as the kitty, nvim and
+    // kshell Eclipse themes.
+    Theme {
+        fg:            Color::Rgb(0xe6, 0xe9, 0xf5),
+        bg:            Color::Rgb(0x07, 0x0a, 0x18),
+        selection_bg:  Color::Rgb(0x1c, 0x23, 0x40),
+        line_number:   Style::new().fg(Color::Rgb(0x6a, 0x71, 0x93)),
+        tilde:         Style::new().fg(Color::Rgb(0x1c, 0x23, 0x40)),
+        status_bg:     Color::Rgb(0x0f, 0x14, 0x26),
+        status_fg:     Color::Rgb(0xe6, 0xe9, 0xf5),
+        border:        Color::Rgb(0xe9, 0xc4, 0x6a),
+        keyword:       fg_bold(Color::Rgb(0xe9, 0xc4, 0x6a)),
+        builtin:       fg(Color::Rgb(0x9e, 0xe7, 0xff)),
+        rstype:        fg_bold(Color::Rgb(0xc8, 0xd3, 0xf5)),
+        function:      fg(Color::Rgb(0x8f, 0xa8, 0xff)),
+        lifetime:      fg_italic(Color::Rgb(0xc9, 0xa0, 0xff)),
+        string:        fg(Color::Rgb(0x9f, 0xe0, 0xb0)),
+        fstring_prefix:fg_bold(Color::Rgb(0xc4, 0xf0, 0xd0)),
+        comment:       fg_italic(Color::Rgb(0x6a, 0x71, 0x93)),
+        number:        fg(Color::Rgb(0xff, 0x9e, 0x5e)),
+        constant:      fg_bold(Color::Rgb(0xf5, 0xdc, 0x9c)),
+        decorator:     fg_italic(Color::Rgb(0xc9, 0xa0, 0xff)),
+        property:      fg(Color::Rgb(0xb8, 0xc8, 0xff)),
+        operator:      fg(Color::Rgb(0xf5, 0xdc, 0x9c)),
+        punctuation:   fg(Color::Rgb(0x6a, 0x71, 0x93)),
+    }
+}
+
+fn abyss() -> Theme {
+    // The deep sea: bioluminescent teal keywords, violet types, seafoam
+    // strings, coral numbers in near-black water. Same palette as the kitty,
+    // nvim and kshell Abyss themes.
+    Theme {
+        fg:            Color::Rgb(0xd2, 0xf4, 0xf1),
+        bg:            Color::Rgb(0x02, 0x0c, 0x14),
+        selection_bg:  Color::Rgb(0x0f, 0x2f, 0x3d),
+        line_number:   Style::new().fg(Color::Rgb(0x3f, 0x6e, 0x7a)),
+        tilde:         Style::new().fg(Color::Rgb(0x0f, 0x2f, 0x3d)),
+        status_bg:     Color::Rgb(0x0a, 0x1a, 0x26),
+        status_fg:     Color::Rgb(0xd2, 0xf4, 0xf1),
+        border:        Color::Rgb(0x2e, 0xe6, 0xd6),
+        keyword:       fg_bold(Color::Rgb(0x2e, 0xe6, 0xd6)),
+        builtin:       fg(Color::Rgb(0x7f, 0xf3, 0xe9)),
+        rstype:        fg_bold(Color::Rgb(0x8c, 0x7b, 0xff)),
+        function:      fg(Color::Rgb(0x8c, 0xc6, 0xff)),
+        lifetime:      fg_italic(Color::Rgb(0xb3, 0xa8, 0xff)),
+        string:        fg(Color::Rgb(0x5c, 0xff, 0xb8)),
+        fstring_prefix:fg_bold(Color::Rgb(0x9d, 0xff, 0xd6)),
+        comment:       fg_italic(Color::Rgb(0x3f, 0x6e, 0x7a)),
+        number:        fg(Color::Rgb(0xff, 0x8f, 0xa3)),
+        constant:      fg_bold(Color::Rgb(0xff, 0xb8, 0x6b)),
+        decorator:     fg_italic(Color::Rgb(0xb3, 0xa8, 0xff)),
+        property:      fg(Color::Rgb(0xd2, 0xf4, 0xf1)),
+        operator:      fg(Color::Rgb(0x7f, 0xf3, 0xe9)),
+        punctuation:   fg(Color::Rgb(0x3f, 0x6e, 0x7a)),
     }
 }

@@ -13,7 +13,9 @@
 # blue-lagoon, catppuccin, tokyonight, amber, dracula, onedark,
 # everforest, rosepine, oxocarbon, ayu, kanagawa, palenight,
 # darkplus, moonlight, osaka-jade, last-horizon, synthwave, latte, gruvbox-light, one-light,
-# github-light, tokyonight-day, rosepine-dawn, everforest-light
+# github-light, tokyonight-day, rosepine-dawn, everforest-light,
+# stark, arcane, neon, eclipse, abyss — or "kshell" to wear
+# whatever theme the kshell desktop has on
 theme          = "oxocarbon"
 transparent    = false      # let the terminal background show through
 animations     = true       # tab shimmer, rainbow dashes, splash

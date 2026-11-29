@@ -11,6 +11,10 @@ impl Editor {
     ///
     /// Returns `false` if the command should quit the editor.
     pub(super) fn exec_cmd(&mut self, cmd: &str) -> bool {
+        // `:s/old/new/g` and `:%s/…` before the word split: patterns have spaces.
+        if self.try_substitute(cmd.trim()) {
+            return true;
+        }
         let parts: Vec<&str> = cmd.trim().split_whitespace().collect();
         if parts.is_empty() {
             return true;
@@ -183,8 +187,13 @@ impl Editor {
             // :theme <name> — switch theme
             "theme" if parts.len() > 1 => {
                 let name = parts[1].to_lowercase();
-                if let Some(tk) = ThemeKind::from_str(&name) {
+                if name == "kshell" {
+                    // Back to following the desktop.
+                    self.follow_kshell = Some(Instant::now() - Duration::from_secs(60));
+                    self.flash = Some("Theme: following kshell".to_string());
+                } else if let Some(tk) = ThemeKind::from_str(&name) {
                     self.theme = tk;
+                    self.follow_kshell = None;
                     self.flash = Some(format!("Theme: {}", tk.name()));
                 } else {
                     self.flash = Some(format!("Unknown theme: {name}"));
@@ -423,4 +432,130 @@ pub(super) fn run_go(path: &str) -> String {
         }
         Err(e) => format!("Error running go: {e}"),
     }
+}
+
+impl Editor {
+    /// `:[range]s/pattern/replacement/[flags]`.  The range is nothing (this
+    /// line), `%` (every line) or `a,b` (line numbers, `.` and `$` allowed).
+    /// Patterns are regular expressions (Rust's syntax); the replacement can
+    /// use `$1` or `${name}`, and `&` for the whole match as in vim.  Flags:
+    /// `g` every match on a line, `i` ignore case.  Any delimiter works
+    /// (`:s#/usr#/opt#`).  Returns false when `cmd` isn't a substitution.
+    pub(super) fn try_substitute(&mut self, cmd: &str) -> bool {
+        let (range, rest) = match cmd.find('s') {
+            Some(i) => (&cmd[..i], &cmd[i + 1..]),
+            None => return false,
+        };
+        let range_ok = range.is_empty()
+            || range == "%"
+            || range.chars().all(|c| c.is_ascii_digit() || matches!(c, ',' | '.' | '$'));
+        let Some(delim) = rest.chars().next() else { return false };
+        if !range_ok || delim.is_alphanumeric() || delim.is_whitespace() || delim == '\\' {
+            return false;
+        }
+        let fields = split_unescaped(&rest[delim.len_utf8()..], delim);
+        let (pattern, replacement, flags) = match fields.as_slice() {
+            [p] => (p.clone(), String::new(), String::new()),
+            [p, r] => (p.clone(), r.clone(), String::new()),
+            [p, r, f, ..] => (p.clone(), r.clone(), f.clone()),
+            _ => return false,
+        };
+        let pattern = if pattern.is_empty() {
+            match &self.last_search {
+                Some(q) => regex::escape(q),
+                None => {
+                    self.flash = Some("s: no previous pattern".into());
+                    return true;
+                }
+            }
+        } else {
+            pattern
+        };
+        let re = match regex::RegexBuilder::new(&pattern).case_insensitive(flags.contains('i')).build() {
+            Ok(re) => re,
+            Err(e) => {
+                self.flash = Some(format!("s: {}", e.to_string().lines().last().unwrap_or("bad pattern")));
+                return true;
+            }
+        };
+        // vim's `&` is the whole match; `\&` a literal ampersand.
+        let replacement = replacement.replace("\\&", "\u{0}").replace('&', "${0}").replace('\u{0}', "&");
+        let last = self.lines.len().saturating_sub(1);
+        let line_no = |s: &str, here: usize| -> Option<usize> {
+            match s {
+                "." | "" => Some(here),
+                "$" => Some(last),
+                n => n.parse::<usize>().ok().map(|n| n.saturating_sub(1).min(last)),
+            }
+        };
+        let (first, end) = match range {
+            "" => (self.cy, self.cy),
+            "%" => (0, last),
+            r => match r.split_once(',') {
+                Some((a, b)) => match (line_no(a, self.cy), line_no(b, self.cy)) {
+                    (Some(a), Some(b)) => (a.min(b), a.max(b)),
+                    _ => return false,
+                },
+                None => match line_no(r, self.cy) {
+                    Some(a) => (a, a),
+                    None => return false,
+                },
+            },
+        };
+        let global = flags.contains('g');
+        let mut changed = 0;
+        let mut last_changed = None;
+        let mut snapshot = Some(Snapshot::of(self.lines.clone(), self.cy, self.cx));
+        for row in first..=end {
+            let line = &self.lines[row];
+            if !re.is_match(line) {
+                continue;
+            }
+            let new = if global {
+                re.replace_all(line, replacement.as_str()).into_owned()
+            } else {
+                re.replace(line, replacement.as_str()).into_owned()
+            };
+            if new != *line {
+                if let Some(snap) = snapshot.take() {
+                    self.undo_stack.push(snap);
+                    self.redo_stack.clear();
+                    self.line_changes = None;
+                }
+                changed += 1;
+                last_changed = Some(row);
+                self.lines[row] = new;
+            }
+        }
+        match last_changed {
+            Some(row) => {
+                self.cy = row;
+                self.cx = self.lines[row].len() - self.lines[row].trim_start().len();
+                self.modified = true;
+                self.clamp_scroll();
+                self.flash = Some(format!(
+                    "{changed} line{} changed",
+                    if changed == 1 { "" } else { "s" }
+                ));
+            }
+            None => self.flash = Some(format!("s: pattern not found: {pattern}")),
+        }
+        true
+    }
+}
+
+/// Split on `delim`, honouring `\<delim>` as a literal delimiter.
+fn split_unescaped(s: &str, delim: char) -> Vec<String> {
+    let mut out = vec![String::new()];
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\\' && chars.peek() == Some(&delim) {
+            out.last_mut().unwrap().push(chars.next().unwrap());
+        } else if c == delim {
+            out.push(String::new());
+        } else {
+            out.last_mut().unwrap().push(c);
+        }
+    }
+    out
 }

@@ -203,8 +203,14 @@ impl Editor {
             }
 
             // (a) line number gutter
-            let line_num = format!("{:>width$}│", buf_row + 1, width = gutter - 1);
+            let line_num = format!("{:>width$}", buf_row + 1, width = gutter - 1);
             let num_span = Span::styled(line_num, theme.line_number);
+            // The bar after the number carries the git mark.
+            let bar_span = match self.git.mark(buf_row) {
+                LineChange::Added => Span::styled("┃", Style::new().fg(GIT_ADDED)),
+                LineChange::Changed => Span::styled("┃", Style::new().fg(GIT_CHANGED)),
+                LineChange::None => Span::styled("│", theme.line_number),
+            };
 
             // (b) highlighted content (tree-sitter, cached per edit).
             // Markdown lines render from concealed display segments;
@@ -358,6 +364,9 @@ impl Editor {
             } else {
                 visible_spans(raw, spans, self.left, visible_content_cols)
             };
+            // The git bar goes in after clipping: everything above treats
+            // span 0 as the whole gutter.
+            line_spans.insert(1, bar_span);
             // Right-gutter marker for externally changed lines.
             decorate_change_marker(
                 &mut line_spans,
@@ -494,7 +503,12 @@ impl Editor {
         } else {
             String::new()
         };
-        let context = format!(" {lang} {buf_str}{}L", self.lines.len());
+        let mut context = format!(" {lang} {buf_str}{}L", self.lines.len());
+        if let Some(branch) = &self.git.branch {
+            context.push_str(&format!("  {branch}"));
+            if self.git.added > 0 { context.push_str(&format!(" +{}", self.git.added)); }
+            if self.git.changed > 0 { context.push_str(&format!(" ~{}", self.git.changed)); }
+        }
         let music = now_playing_text(
             self.music_player.playing,
             self.music_player.current_song.as_deref(),

@@ -177,7 +177,9 @@ pub fn example() -> String {
          # blue-lagoon, catppuccin, tokyonight, amber, dracula, onedark,\n\
          # everforest, rosepine, oxocarbon, ayu, kanagawa, palenight,\n\
          # darkplus, moonlight, osaka-jade, last-horizon, synthwave, latte, gruvbox-light, one-light,\n\
-         # github-light, tokyonight-day, rosepine-dawn, everforest-light\n\
+         # github-light, tokyonight-day, rosepine-dawn, everforest-light,\n\
+         # stark, arcane, neon, eclipse, abyss — or \"kshell\" to wear\n\
+         # whatever theme the kshell desktop has on\n\
          theme          = \"oxocarbon\"\n\
          transparent    = false      # let the terminal background show through\n\
          animations     = true       # tab shimmer, rainbow dashes, splash\n\

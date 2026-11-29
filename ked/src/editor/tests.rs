@@ -217,9 +217,17 @@ fn paste_after_multiline_goes_below_cursor() {
     ed.lines = vec!["one".to_string(), "two".to_string()];
     ed.cy = 0;
     ed.cx = 0;
-    ed.paste_after("x\ny");
+    // Whole lines (ending in a newline) go below the cursor's line.
+    ed.paste_after("x\ny\n");
     assert_eq!(ed.lines, vec!["one", "x", "y", "two"]);
-    assert_eq!(ed.cy, 2);
+    assert_eq!(ed.cy, 1);
+
+    // Text without the trailing newline goes in after the cursor.
+    ed.lines = vec!["ab".to_string()];
+    ed.cy = 0;
+    ed.cx = 0;
+    ed.paste_after("1\n2");
+    assert_eq!(ed.lines, vec!["a1", "2b"]);
 }
 
 #[test]
@@ -511,3 +519,208 @@ fn theme_selector_draws_the_filtered_rows() {
     assert!(!filtered.contains("gruvbox"), "unrelated theme still drawn");
 }
 
+
+// ── the vim grammar ────────────────────────────────────────────
+
+/// An editor holding `text`, cursor at the start.
+fn vim(text: &str) -> Editor {
+    let cfg = crate::config::Config::default();
+    let mut ed = Editor::new(None, &cfg).unwrap();
+    ed.lines = text.split('\n').map(String::from).collect();
+    ed.cy = 0;
+    ed.cx = 0;
+    ed
+}
+
+/// Type keys the way the terminal would send them; `<esc>` is Escape.
+fn typ(ed: &mut Editor, keys: &str) {
+    let mut rest = keys;
+    while !rest.is_empty() {
+        if let Some(after) = rest.strip_prefix("<esc>") {
+            ed.handle_key(key(KeyCode::Esc));
+            rest = after;
+            continue;
+        }
+        let c = rest.chars().next().unwrap();
+        ed.handle_key(key(KeyCode::Char(c)));
+        rest = &rest[c.len_utf8()..];
+    }
+}
+
+fn text(ed: &Editor) -> String {
+    ed.lines.join("\n")
+}
+
+#[test]
+fn vim_counts_move_and_dd_deletes_lines() {
+    let mut ed = vim("a\nb\nc\nd\ne");
+    typ(&mut ed, "3j");
+    assert_eq!(ed.cy, 3);
+    typ(&mut ed, "gg");
+    assert_eq!(ed.cy, 0);
+    typ(&mut ed, "2dd");
+    assert_eq!(text(&ed), "c\nd\ne");
+    typ(&mut ed, "p");
+    assert_eq!(text(&ed), "c\na\nb\nd\ne", "dd'd lines paste back as lines");
+    typ(&mut ed, "G");
+    assert_eq!(ed.cy, 4);
+    typ(&mut ed, "2G");
+    assert_eq!(ed.cy, 1);
+}
+
+#[test]
+fn vim_operators_take_motions() {
+    let mut ed = vim("one two three four");
+    typ(&mut ed, "dw");
+    assert_eq!(text(&ed), "two three four");
+    typ(&mut ed, "d2w");
+    assert_eq!(text(&ed), "four");
+
+    let mut ed = vim("alpha beta gamma");
+    typ(&mut ed, "wD");
+    assert_eq!(text(&ed), "alpha ");
+
+    let mut ed = vim("alpha beta gamma");
+    typ(&mut ed, "de");
+    assert_eq!(text(&ed), " beta gamma");
+
+    let mut ed = vim("call(a, b, c)");
+    typ(&mut ed, "dt,");
+    assert_eq!(text(&ed), ", b, c)");
+    typ(&mut ed, "x;");
+    assert_eq!(ed.cx, 1, "; repeats the t, search");
+
+    let mut ed = vim("last word");
+    typ(&mut ed, "wdw");
+    assert_eq!(text(&ed), "last ", "dw at the end of a line keeps the break");
+}
+
+#[test]
+fn vim_change_enters_insert_and_dot_repeats_it() {
+    let mut ed = vim("foo bar\nfoo baz");
+    typ(&mut ed, "cwqux<esc>");
+    assert_eq!(text(&ed), "qux bar\nfoo baz");
+    assert_eq!(ed.mode, Mode::Normal);
+    typ(&mut ed, "j0.");
+    assert_eq!(text(&ed), "qux bar\nqux baz");
+
+    let mut ed = vim("a\nb\nc");
+    typ(&mut ed, "A;<esc>j.j.");
+    assert_eq!(text(&ed), "a;\nb;\nc;");
+
+    let mut ed = vim("x1 x2 x3 x4");
+    typ(&mut ed, "x..");
+    assert_eq!(text(&ed), "x2 x3 x4");
+}
+
+#[test]
+fn vim_text_objects() {
+    let mut ed = vim("let s = \"hello world\";");
+    typ(&mut ed, "fhci\"bye<esc>");
+    assert_eq!(text(&ed), "let s = \"bye\";");
+
+    let mut ed = vim("f(a, g(b), c)");
+    typ(&mut ed, "fbdi(");
+    assert_eq!(text(&ed), "f(a, g(), c)");
+    typ(&mut ed, "0fadi(");
+    assert_eq!(text(&ed), "f()");
+
+    let mut ed = vim("one two three");
+    typ(&mut ed, "wdaw");
+    assert_eq!(text(&ed), "one three");
+    typ(&mut ed, "yiw$p");
+    assert_eq!(text(&ed), "one threethree");
+
+    let mut ed = vim("fn main() {\n    a();\n    b();\n}");
+    typ(&mut ed, "jdi{");
+    assert_eq!(text(&ed), "fn main() {\n}");
+
+    let mut ed = vim("p1\np1\n\np2");
+    typ(&mut ed, "dap");
+    assert_eq!(text(&ed), "p2");
+}
+
+#[test]
+fn vim_simple_commands() {
+    let mut ed = vim("  one\n    two");
+    typ(&mut ed, "J");
+    assert_eq!(text(&ed), "  one two");
+
+    let mut ed = vim("abc");
+    typ(&mut ed, "3~");
+    assert_eq!(text(&ed), "ABC");
+    typ(&mut ed, "0rz");
+    assert_eq!(text(&ed), "zBC");
+
+    let mut ed = vim("a\nb");
+    typ(&mut ed, ">>j>>");
+    assert_eq!(text(&ed), "    a\n    b");
+    typ(&mut ed, "gg<j");
+    assert_eq!(text(&ed), "a\nb");
+
+    let mut ed = vim("if (x) { y }");
+    typ(&mut ed, "%");
+    assert_eq!(ed.cx, 5);
+    typ(&mut ed, "f{%");
+    assert_eq!(ed.cx, 11);
+
+    let mut ed = vim("foo bar foo");
+    typ(&mut ed, "*");
+    assert_eq!(ed.cx, 8);
+
+    // A half-typed command is dropped by Esc and doesn't leak keys.
+    let mut ed = vim("abc");
+    typ(&mut ed, "d<esc>l");
+    assert_eq!((text(&ed), ed.cx), ("abc".to_string(), 1));
+}
+
+#[test]
+fn substitute_takes_ranges_flags_and_groups() {
+    let mut ed = vim("foo foo\nfoo\nbar");
+    ed.exec_cmd("s/foo/baz/");
+    assert_eq!(text(&ed), "baz foo\nfoo\nbar");
+    ed.exec_cmd("%s/foo/qux/g");
+    assert_eq!(text(&ed), "baz qux\nqux\nbar");
+    ed.exec_cmd("2,3s/(\\w+)/<$1>/");
+    assert_eq!(text(&ed), "baz qux\n<qux>\n<bar>");
+    ed.exec_cmd("%s#<#[&#g");
+    assert_eq!(text(&ed), "baz qux\n[<qux>\n[<bar>");
+    ed.exec_cmd("%s/BAZ/z/i");
+    assert_eq!(text(&ed), "z qux\n[<qux>\n[<bar>");
+    typ(&mut ed, "u");
+    assert_eq!(text(&ed), "baz qux\n[<qux>\n[<bar>", "one undo step per :s");
+    // Not substitutions.
+    assert!(!ed.try_substitute("sys"));
+    assert!(!ed.try_substitute("keys"));
+    assert!(!ed.try_substitute("shell"));
+}
+
+#[test]
+fn git_marks_follow_edits_against_head() {
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
+
+    // This crate's own Cargo.toml, as committed.
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml");
+    let cfg = crate::config::Config::default();
+    let mut ed = Editor::new(Some(path), &cfg).unwrap();
+    ed.update_git();
+    if ed.git.branch.is_none() {
+        return; // not in a checkout (a packaged build): nothing to test
+    }
+    let committed = ed.git.added + ed.git.changed;
+    ed.lines.insert(0, "# a new first line".to_string());
+    ed.lines[2].push_str(" # edited");
+    ed.git.fetched = Some(Instant::now());
+    std::thread::sleep(Duration::from_millis(250));
+    ed.update_git();
+    assert_ne!(ed.git.mark(0), LineChange::None);
+    assert!(ed.git.added + ed.git.changed >= committed + 2);
+
+    ed.bar_stats = true;
+    let mut term = Terminal::new(TestBackend::new(140, 12)).unwrap();
+    term.draw(|f| ed.render(f)).unwrap();
+    let screen: String = term.backend().buffer().content().iter().map(|c| c.symbol()).collect();
+    assert!(screen.contains('┃'), "gutter mark drawn");
+    assert!(screen.contains(" +"), "counts in the context bar: {screen}");
+}

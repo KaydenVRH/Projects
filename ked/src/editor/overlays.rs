@@ -352,6 +352,8 @@ impl Editor {
             KeyCode::Enter => {
                 if let Some(t) = matches.get(self.theme_selected) {
                     self.theme = *t;
+                    // A theme picked by hand stops following kshell.
+                    self.follow_kshell = None;
                     self.state = State::Normal;
                 }
             }

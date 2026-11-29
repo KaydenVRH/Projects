@@ -11,7 +11,7 @@
 
 ked is a personal vim‑like text editor that runs entirely in your
 terminal. It's a single Rust binary: modal editing, tree‑sitter syntax
-highlighting, 53 themes, animated colour effects, a fuzzy finder, a
+highlighting, 59 themes, animated colour effects, a fuzzy finder, a
 file tree, a real PTY shell, a music player, and a system dashboard —
 all in the alternate screen.
 
@@ -20,13 +20,30 @@ all in the alternate screen.
 ### Editing
 
 - **Vim‑style modes** — normal, insert, and visual modes with the
-  usual motions: `h`/`j`/`k`/`l`, `w`/`b`, `0`/`$`, `g`/`G`,
-  `Ctrl+D`/`Ctrl+U` half‑pages, page up/down
+  usual motions: `h`/`j`/`k`/`l`, `w`/`b`/`e` (and `W`/`B`/`E`), `0`/`^`/`$`,
+  `gg`/`G`, `f`/`t`/`F`/`T` with `;`/`,`, `%`, `{`/`}`, `Ctrl+D`/`Ctrl+U`
+  half‑pages, page up/down
+- **The vim grammar** — counts, operators and text objects compose:
+  `[count] operator [count] motion`, so `3j`, `d2w`, `ci"`, `yap`, `>i{`,
+  `dt,`, `5G` all work.  Operators are `d` delete, `c` change, `y` yank and
+  `>`/`<` indent; doubled (`dd`, `cc`, `>>`) they take whole lines.  Text
+  objects: `iw`/`aw`, `iW`/`aW`, quotes (`i"` `a'` `` i` ``), brackets
+  (`i(` `a{` `i[` `i<`, also `ib`/`iB`) and paragraphs (`ip`/`ap`).  Plus
+  `x X D C s S J ~ r` and `*`/`#` (search the word under the cursor)
+- **Dot repeat** — `.` replays the last change, including what was typed in
+  insert mode (`cwfoo<Esc>` then `.` elsewhere; `A;<Esc>j.`); a count
+  repeats it that many times
+- **Substitute** — `:s/old/new/` on this line, `:%s/…/…/g` everywhere,
+  `:3,9s/…` on a range (`.` and `$` work).  Patterns are regular
+  expressions; `$1` (or `&` for the whole match) in the replacement; flags
+  `g` every match and `i` ignore case; any delimiter (`:s#a/b#c#`); an
+  empty pattern reuses the last search.  One undo step per `:s`
 - **Undo / redo** — `u` undo, `Ctrl+R` redo. Snapshots store the text
   *and* the cursor, so undo lands you back where you were. A whole
   insert session (a typed run) is one undo step, like vim.
-- **Yank / paste** — `yy`, `dd`, `p`/`P`, plus visual‑mode
-  yank/delete over a selection
+- **Yank / paste** — anything an operator takes (`yy`, `dd`, `yiw`, …),
+  `p`/`P` with counts, plus visual‑mode yank/delete over a selection.
+  Whole lines paste as lines above/below; anything else at the cursor
 - **System clipboard** — yanks copy to the system clipboard via
   OSC 52 (kitty, wezterm, foot, iTerm2); pasting from the terminal
   uses bracketed paste and is always inserted literally — in insert
@@ -52,6 +69,10 @@ all in the alternate screen.
   get a right-gutter indicator — green `▎` for added lines, amber for
   edited ones — that fades out after a few seconds
 - **Save** — `Ctrl+S` or `:w`; new buffers get a name with `:w <name>`
+- **Git marks** — in a git repository the bar after each line number turns
+  green beside added lines and amber beside changed ones, against the file as
+  last committed; the context bar shows the branch with `+added ~changed`.
+  The committed text is re-read every few seconds, so a commit clears them
 
 ### Tools & toys
 
@@ -103,13 +124,14 @@ all in the alternate screen.
 
 ### Looks
 
-- **53 themes** — 40 dark (default, mono, monokai, nord, gruvbox, bi,
+- **59 themes** — 46 dark (default, mono, monokai, nord, gruvbox, bi,
   blue-lagoon, catppuccin, tokyonight, amber, dracula, onedark,
   everforest, rosepine, oxocarbon, ayu, kanagawa, palenight, darkplus,
   moonlight, osaka-jade, last-horizon, synthwave, amethyst-lagoon,
   azure-glow, cherry-blossom, cobalt-2, ethereal, fiery-ocean, glow,
   hackerman, lumon, matte-black, night-lagoon, ristretto, solitude,
-  sunset, vantablack, vice-city, void) and 13 light (solarized, latte,
+  sunset, vantablack, vice-city, void, macos-dark, stark, arcane, neon,
+  eclipse, abyss) and 13 light (solarized, latte,
   gruvbox-light, one-light, github-light, tokyonight-day, rosepine-dawn,
   everforest-light, alabaster, ayu-light, flexoki-light, lupine,
   monochrome-light).  The kshell palettes are the source for the themes
@@ -120,7 +142,10 @@ all in the alternate screen.
   properties.  **mono** is pure grayscale: tokens are separated by a
   lightness ramp plus bold/italic styling instead of hue.  Light
   themes pair dark accents with automatic contrast-aware status/selection
-  text.  Try `:theme latte` for Catppuccin Latte
+  text.  Try `:theme latte` for Catppuccin Latte.  The kshell flagships are
+  here too — `stark`, `arcane`, `neon`, `eclipse`, `abyss` — and
+  `theme = "kshell"` (or `:theme kshell`) makes ked wear whatever theme the
+  kshell desktop has on, switching along with it
 - **Theme selector** — `Ctrl+T` list with live preview, Enter applies,
   plus a fuzzy filter: just start typing (`tok` → tokyonight), `↑↓`/`Ctrl+N/P`
   to move, `Esc` clears the filter then closes
@@ -229,12 +254,22 @@ Long input scrolls under the fixed prompt prefix.
 | `h`/`j`/`k`/`l` or arrows | move |
 | `w`/`b` | next / previous word |
 | `0`/`$` | line start / end |
-| `g`/`gg`/`G` | first line / last line |
+| `gg`/`G`, `5G` | first line / last line / line 5 |
+| `e`, `W`/`B`/`E` | word end, WORD motions |
+| `^` | first non-blank |
+| `f`/`t`/`F`/`T` `<c>`, `;`/`,` | find a character on the line, repeat |
+| `%` | matching bracket |
+| `{`/`}` | previous / next paragraph |
 | `Ctrl+D`/`Ctrl+U` | half page down / up |
 | `i`/`a`/`I`/`A` | enter insert mode |
 | `o`/`O` | open line below / above |
-| `x`/`dd` | delete char / line |
-| `yy` | yank line |
+| `x`/`X` | delete char under / before the cursor |
+| `d`/`c`/`y`/`>`/`<` + motion or object | delete / change / yank / indent (`dw`, `ci"`, `yap`) |
+| `dd`/`cc`/`yy`/`>>`/`<<` | the same on whole lines (with a count: that many) |
+| `D`/`C`, `s`/`S` | delete / change to end of line, substitute char / line |
+| `J`, `~`, `r<c>` | join lines, toggle case, replace character |
+| `.` | repeat the last change |
+| `*`/`#` | search the word under the cursor forward / back |
 | `p`/`P` | paste after / before |
 | `u` | undo |
 | `Ctrl+R` | redo |
@@ -286,7 +321,8 @@ Long input scrolls under the fixed prompt prefix.
 | `:e <file>` | open file in a new buffer |
 | `:bn`/`:bnext`, `:bp`/`:bprev` | switch buffers |
 | `:<line>` | jump to line |
-| `:theme <name>` | switch theme by name |
+| `:theme <name>` | switch theme by name (`kshell` follows the desktop) |
+| `:s/old/new/[gi]`, `:%s/…`, `:a,bs/…` | substitute (regex) |
 | `:sys` | system dashboard |
 | `:shell` | pop-up terminal (`$SHELL`) |
 | `:keys` | show the effective (and customised) keybindings |
@@ -569,7 +605,7 @@ src/
     sysstats.rs   CPU / memory / battery collection
     tests.rs      editor tests
   highlight.rs  tree-sitter highlighting + language detection
-  theme.rs      53 themes + HSL hue rotation for colour FX
+  theme.rs      59 themes + HSL hue rotation for colour FX
   keymap.rs     configurable key bindings (layers, defaults, :keys)
   graphics.rs   inline images via the kitty graphics protocol
   config.rs     ~/.config/ked/config.toml loading
