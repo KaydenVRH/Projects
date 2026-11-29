@@ -22,6 +22,12 @@ What is left is packaging — see the roadmap.
 ./scripts/run.sh            # build + run (seeds ~/.config/kshell/config.toml)
 ```
 
+`build.sh` signs the binary with your Apple Development identity when there is
+one. An ad-hoc signature changes with every build and macOS forgets the
+permissions it gave the old one (calendar access, Accessibility). The binary
+carries its own Info.plist (`Support/Info.plist`, linked into `__TEXT`) with
+the bundle id and the reason it gives for wanting the calendar.
+
 Or directly:
 
 ```sh
@@ -414,6 +420,22 @@ glass lag the content and snap into place at the end of the animation. Five pane
 - `←`/`→` or `h`/`l` step through months, `t` comes back to today. Weeks start
   on the system's first weekday; the header has the week and day of the year,
   and a line under the clock fills as the day goes.
+
+**Dashboard** — the day at a glance, dropped from under the bar.
+- Open with `kshell trigger dashboard_toggle` (alt-g in the dotfiles); `r`
+  refreshes, `space` plays/pauses, `esc` closes.
+- Six cards in the theme's own geometry: the time and how much of the day has
+  gone; the weather (wttr.in, found by your network address unless
+  `[dashboard] location` names a place; kept for 15 minutes); what's left of
+  today and tomorrow in your calendars (EventKit — the card asks for access
+  the first time); now playing, with controls; the git repositories under
+  `[dashboard] repos`, the ones with changes or unpushed commits first; and
+  batteries — the Mac, connected Bluetooth devices, and the iPhone and Watch,
+  which report theirs to FlickLock's server (`GET /devices`) when they check in.
+  Below them the Mac's CPU, memory and disk.
+- Nothing polls while it is closed. The media monitor is shared with the island
+  and the media centre and counts who is watching, so closing one doesn't stop
+  the others.
 
 **Bluetooth menu** — paired devices, connect/disconnect, radio power.
 - Open with `kshell trigger bluetooth_menu_toggle`.

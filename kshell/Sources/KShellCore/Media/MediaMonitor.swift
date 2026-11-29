@@ -61,9 +61,13 @@ public final class MediaMonitor: ObservableObject {
     private var timer: DispatchSourceTimer?
     private let queue = DispatchQueue(label: "kshell.media", qos: .utility)
     private var inFlight = false
+    /// Surfaces showing the state right now (the island, the media centre, the
+    /// dashboard); polling stops only when the last of them has gone.
+    private var holders = 0
 
-    /// Start polling (call when the media centre is shown).
+    /// Start polling (call when a surface showing the state opens).
     public func start() {
+        holders += 1
         if timer == nil {
             let timer = DispatchSource.makeTimerSource(queue: .main)
             timer.schedule(deadline: .now(), repeating: interval)
@@ -74,8 +78,10 @@ public final class MediaMonitor: ObservableObject {
         refresh()
     }
 
-    /// Stop polling (call when the media centre is hidden).
+    /// Stop polling (call when that surface closes).
     public func stop() {
+        holders = max(0, holders - 1)
+        guard holders == 0 else { return }
         timer?.cancel()
         timer = nil
     }

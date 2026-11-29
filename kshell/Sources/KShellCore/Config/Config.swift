@@ -252,6 +252,16 @@ public struct NotificationsConfig {
 }
 
 /// The Bluetooth menu: paired devices, connect/disconnect, radio power.
+public struct DashboardConfig {
+    /// A place wttr.in understands ("Zwolle", "~Eiffel Tower", a postcode);
+    /// empty finds you by your network address.
+    public var location: String = ""
+    /// Folders searched (two levels down) for git repositories.
+    public var repos: [String] = ["~/programs", "~/dotfiles"]
+
+    public init() {}
+}
+
 public struct BluetoothConfig {
     /// Whether the menu is built (and its events answered) at all.
     public var enabled: Bool = true
@@ -303,6 +313,8 @@ public struct ShellConfig {
     public var notifications: NotificationsConfig
     /// The Bluetooth menu.
     public var bluetooth: BluetoothConfig
+    /// The dashboard.
+    public var dashboard: DashboardConfig
 
     public init(
         bar: BarConfig = BarConfig(),
@@ -322,7 +334,8 @@ public struct ShellConfig {
         music: MusicConfig = MusicConfig(),
         visualiser: VisualiserConfig = VisualiserConfig(),
         notifications: NotificationsConfig = NotificationsConfig(),
-        bluetooth: BluetoothConfig = BluetoothConfig()
+        bluetooth: BluetoothConfig = BluetoothConfig(),
+        dashboard: DashboardConfig = DashboardConfig()
     ) {
         self.bar = bar
         self.theme = theme
@@ -338,6 +351,7 @@ public struct ShellConfig {
         self.visualiser = visualiser
         self.notifications = notifications
         self.bluetooth = bluetooth
+        self.dashboard = dashboard
     }
 
     public static func parse(toml text: String) throws -> ShellConfig {
@@ -483,6 +497,14 @@ public struct ShellConfig {
         if let table = root.table("bluetooth") {
             if let v = table.bool("enabled") { bluetooth.enabled = v }
         }
+        var dashboard = DashboardConfig()
+        if let table = root.table("dashboard") {
+            if let v = table.string("location") { dashboard.location = v }
+            if let array = table.array("repos") {
+                let roots = array.compactMap { $0.string }.filter { !$0.isEmpty }
+                if !roots.isEmpty { dashboard.repos = roots }
+            }
+        }
         return ShellConfig(
             bar: bar,
             theme: theme,
@@ -497,7 +519,8 @@ public struct ShellConfig {
             music: music,
             visualiser: visualiser,
             notifications: notifications,
-            bluetooth: bluetooth
+            bluetooth: bluetooth,
+            dashboard: dashboard
         )
     }
 

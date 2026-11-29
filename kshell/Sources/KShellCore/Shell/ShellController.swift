@@ -12,6 +12,7 @@ public final class ShellController {
     private var clipboardLauncher: ClipboardLauncher?
     private var powerMenu: PowerMenu?
     private var calendarPanel: CalendarPanel?
+    private var dashboard: DashboardPanel?
     private var wallpaperLauncher: WallpaperLauncher?
     private var themeLauncher: ThemeLauncher?
     private var mediaCenter: MediaIsland?
@@ -176,6 +177,9 @@ public final class ShellController {
         eventTokens.append(bus.observe("calendar_toggle") { [weak self] _ in self?.calendarPanel?.toggle() })
         eventTokens.append(bus.observe("calendar_open") { [weak self] _ in self?.calendarPanel?.show() })
         eventTokens.append(bus.observe("calendar_close") { [weak self] _ in self?.calendarPanel?.hide() })
+        eventTokens.append(bus.observe("dashboard_toggle") { [weak self] _ in self?.dashboard?.toggle() })
+        eventTokens.append(bus.observe("dashboard_open") { [weak self] _ in self?.dashboard?.show() })
+        eventTokens.append(bus.observe("dashboard_close") { [weak self] _ in self?.dashboard?.hide() })
         eventTokens.append(bus.observe("wallpaper_launcher_toggle") { [weak self] _ in self?.wallpaperLauncher?.toggle() })
         eventTokens.append(bus.observe("wallpaper_launcher_open") { [weak self] _ in self?.wallpaperLauncher?.show() })
         eventTokens.append(bus.observe("wallpaper_launcher_close") { [weak self] _ in self?.wallpaperLauncher?.hide() })
@@ -508,6 +512,7 @@ public final class ShellController {
             clipboardLauncher?.hide()
             powerMenu?.hide()
             calendarPanel?.hide()
+            dashboard?.hide()
             wallpaperLauncher?.hide()
             themeLauncher?.hide(animated: false)
             mediaCenter?.hide(animated: false)
@@ -525,6 +530,8 @@ public final class ShellController {
         powerMenu = PowerMenu(viewModel: viewModel, margin: panelMargin)
         calendarPanel?.hide()
         calendarPanel = CalendarPanel(viewModel: viewModel, margin: panelMargin)
+        dashboard?.hide()
+        dashboard = DashboardPanel(viewModel: viewModel, margin: panelMargin, config: loader.config.dashboard)
     }
 
     private func makeWallpaperLauncher() {

@@ -1,6 +1,10 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
+// The executable carries an Info.plist in its __TEXT segment: it has no bundle,
+// and macOS reads the bundle id and the calendar-access reason from there.
+let infoPlist = Context.packageDirectory + "/Support/Info.plist"
+
 let package = Package(
     name: "kshell",
     platforms: [
@@ -24,7 +28,11 @@ let package = Package(
         .executableTarget(
             name: "kshell",
             dependencies: ["KShellCore"],
-            swiftSettings: [.swiftLanguageMode(.v5)]
+            swiftSettings: [.swiftLanguageMode(.v5)],
+            linkerSettings: [
+                .unsafeFlags(["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__info_plist",
+                              "-Xlinker", infoPlist]),
+            ]
         ),
         .testTarget(
             name: "KShellCoreTests",
