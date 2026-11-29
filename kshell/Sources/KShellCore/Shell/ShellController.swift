@@ -46,6 +46,8 @@ public final class ShellController {
     /// Runtime override for `[visualiser] enabled`; `nil` follows the config.
     private var visualiserOverride: Bool?
     private var bluetoothMenu: BluetoothMenu?
+    /// The conversation with Claude Code (alt-c); its session outlives the menu.
+    private var claudeMenu: ClaudeMenu?
     private var notificationCentre: NotificationCentre?
     private var notificationToast: NotificationToast?
     private var macNotifications: MacNotificationWatcher?
@@ -121,6 +123,8 @@ public final class ShellController {
         musicLauncher?.hide(animated: false)
         bluetoothMenu?.hide(animated: false)
         bluetoothMenu = nil
+        claudeMenu?.hide(animated: false)
+        ClaudeSession.shared.stop()
         notificationCentre?.hide(animated: false)
         notificationCentre = nil
         notificationToast?.dismissNow()
@@ -243,6 +247,9 @@ public final class ShellController {
             guard let item = KShellNotification.parse(payload: payload) else { return }
             NotificationStore.shared.ingest([item])
         })
+        eventTokens.append(bus.observe("claude_toggle") { [weak self] _ in self?.claudeMenu?.toggle() })
+        eventTokens.append(bus.observe("claude_open") { [weak self] _ in self?.claudeMenu?.show() })
+        eventTokens.append(bus.observe("claude_close") { [weak self] _ in self?.claudeMenu?.hide() })
         eventTokens.append(bus.observe("bluetooth_menu_toggle") { [weak self] _ in self?.bluetoothMenu?.toggle() })
         eventTokens.append(bus.observe("bluetooth_menu_open") { [weak self] _ in self?.bluetoothMenu?.show() })
         eventTokens.append(bus.observe("bluetooth_menu_close") { [weak self] _ in self?.bluetoothMenu?.hide() })
@@ -525,6 +532,7 @@ public final class ShellController {
             powerMenu?.hide()
             calendarPanel?.hide()
             dashboard?.hide()
+            claudeMenu?.hide()
             wallpaperLauncher?.hide()
             themeLauncher?.hide(animated: false)
             mediaCenter?.hide(animated: false)
@@ -542,6 +550,8 @@ public final class ShellController {
         powerMenu = PowerMenu(viewModel: viewModel, margin: panelMargin)
         calendarPanel?.hide()
         calendarPanel = CalendarPanel(viewModel: viewModel, margin: panelMargin)
+        claudeMenu?.hide(animated: false)
+        claudeMenu = ClaudeMenu(viewModel: viewModel)
         dashboard?.hide()
         dashboard = DashboardPanel(viewModel: viewModel, margin: panelMargin, config: loader.config.dashboard)
     }

@@ -117,7 +117,7 @@ Built-in events: `app_launcher_{toggle,open,close}`,
 `theme_launcher_{toggle,open,close}`, `media_center_{toggle,open,close}`,
 `media_{play_pause,next,previous}`, `bar_{hide,show,toggle}`, `config_reload`,
 `clipboard_{toggle,open,close,clear}`, `power_menu_{toggle,open,close}`,
-`calendar_{toggle,open,close}`, `keep_awake_toggle`.
+`calendar_{toggle,open,close}`, `claude_{toggle,open,close}`, `keep_awake_toggle`.
 
 ## Events (IPC)
 
@@ -537,6 +537,20 @@ opens in the middle of the screen, free of the frame, in one of two shared sizes
 (`MenuSize.large` for the two-pane ones, `.medium` for single lists), and opens
 downward with the theme's motion. Only the media island (part of the bar) and
 notification cards stay at an edge.
+
+**Claude** — a conversation with Claude Code, one that keeps going.
+- Open with `kshell trigger claude_toggle` (alt-c in the dotfiles).
+- One headless `claude` process carries it (`-p` with stream-json in and out,
+  `--permission-mode auto`, run in your home directory through a login shell),
+  started on the first message and kept alive while kshell runs — closing and
+  opening the menu never starts anything new. The session id is kept in
+  `~/.local/state/kshell/claude-session`, so after a restart the conversation
+  is resumed (`--resume`) and its history read back from Claude Code's own
+  transcript.
+- Replies stream in as they're written, with inline markdown and code blocks;
+  each tool call shows as a chip with what it was given and whether it worked.
+- `⏎` sends, `⇧⏎` adds a line, `⌃C` stops the turn, `⌃N` puts the conversation
+  away and starts a new one, `Esc` closes.
 
 **Bluetooth menu** — paired devices, connect/disconnect, radio power.
 - Open with `kshell trigger bluetooth_menu_toggle`.
