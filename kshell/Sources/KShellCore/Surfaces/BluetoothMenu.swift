@@ -4,9 +4,8 @@ import SwiftUI
 /// The Bluetooth menu: the paired devices, a click or `⏎` to connect or
 /// disconnect one, and the radio's power switch.
 ///
-/// A trailing sidebar like the theme and wallpaper menus, so it grows out of the
-/// screen edge with the same motion, borrows the frame's glass and carries the
-/// same concave fillets where it meets it.
+/// A centred menu like the theme and wallpaper pickers: the devices as cards,
+/// two to a row, beside a close look at the armed one.
 final class BluetoothMenu {
     private let viewModel: BarViewModel
     private let controller = BluetoothController()
@@ -17,14 +16,8 @@ final class BluetoothMenu {
         let controller = self.controller
         overlay = OverlayLauncher(
             viewModel: viewModel,
-            edge: .trailing,
-            margin: margin,
-            size: { screen in
-                NSSize(
-                    width: min(screen.frame.width * 0.30, 420),
-                    height: min(screen.frame.height * 0.70, 620)
-                )
-            },
+            centered: true,
+            size: MenuSize.medium,
             content: { onClose in
                 AnyView(BluetoothMenuView(
                     viewModel: viewModel,
@@ -81,7 +74,8 @@ struct BluetoothMenuView: View {
     private var accent: Color { theme.accent?.color ?? .accentColor }
     private var foreground: Color { theme.foreground?.color ?? .white }
     private var dim: Color { (theme.dim ?? theme.foreground)?.color ?? .gray }
-    private var sheet: SheetShape { SheetShape(radius: 22, corners: .leading) }
+    private var sheet: SheetShape { SheetShape(radius: 22) }
+    private let columns = 2
     private var devices: [BluetoothDevice] { controller.devices }
 
     var body: some View {
@@ -90,18 +84,25 @@ struct BluetoothMenuView: View {
             if devices.isEmpty {
                 empty
             } else {
-                list
+                GeometryReader { geo in
+                    HStack(spacing: 0) {
+                        list.frame(width: geo.size.width * 0.6)
+                        detail.frame(width: geo.size.width * 0.4)
+                    }
+                }
             }
             footer
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .modifier(PanelSurface(viewModel: viewModel, edge: .trailing, fallback: sheet))
+        .modifier(PanelSurface(viewModel: viewModel, edge: .top, fallback: sheet))
         .focusable()
         .focusEffectDisabled()
         .focused($focused)
         .modifier(VimListKeys(move: vimMove, jump: jump))
-        .onKeyPress(.upArrow) { vimMove(-1) }
-        .onKeyPress(.downArrow) { vimMove(1) }
+        .onKeyPress(.upArrow) { vimMove(-columns) }
+        .onKeyPress(.downArrow) { vimMove(columns) }
+        .onKeyPress(.leftArrow) { vimMove(-1) }
+        .onKeyPress(.rightArrow) { vimMove(1) }
         .onKeyPressOnce(.return) { toggleSelection(); return .handled }
         .onKeyPressOnce("p") { controller.togglePower(); return .handled }
         .onKeyPressOnce("r") { controller.refresh(); return .handled }
@@ -174,7 +175,8 @@ struct BluetoothMenuView: View {
     private var list: some View {
         ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
-                LazyVStack(spacing: 8) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns),
+                          spacing: 10) {
                     ForEach(Array(devices.enumerated()), id: \.element.id) { index, device in
                         row(device, selected: index == selected)
                             .id(device.id)
@@ -182,14 +184,13 @@ struct BluetoothMenuView: View {
                                 withAnimation(.kSelect) { selected = index }
                                 controller.toggle(device)
                             }
-                            .cascade(index, from: .trailing)
+                            .cascade(index, from: .top)
                     }
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .scrollTargetLayout()
+                .padding(.leading, 16)
+                .padding(.trailing, 8)
+                .padding(.vertical, 12)
             }
-            .scrollTargetBehavior(.viewAligned)
             .frame(maxHeight: .infinity)
             .onChange(of: selected) { _, newValue in
                 guard devices.indices.contains(newValue) else { return }
@@ -206,12 +207,14 @@ struct BluetoothMenuView: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(device.name)
-                    .font(.custom(bar.fontFamily, size: 13.5))
+                    .font(.custom(bar.fontFamily, size: 13))
                     .foregroundColor(foreground)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(device.status)
                     .font(.custom(bar.fontFamily, size: 10.5))
                     .foregroundColor(device.isConnected ? accent.opacity(0.9) : dim)
+                    .lineLimit(1)
             }
 
             Spacer(minLength: 8)
@@ -225,6 +228,60 @@ struct BluetoothMenuView: View {
         .onHover { inside in hovered = inside ? device.id : (hovered == device.id ? nil : hovered) }
     }
 
+    /// The armed device, up close: its icon big, its name, what it is, and a
+    /// button to connect or let it go.
+    @ViewBuilder
+    private var detail: some View {
+        if devices.indices.contains(selected) {
+            let device = devices[selected]
+            VStack(spacing: 14) {
+                Spacer(minLength: 0)
+                IconBubble(symbol: symbol(for: device), active: device.isConnected, palette: palette, size: 92)
+                    .scaleEffect(1.1)
+                    .padding(.bottom, 6)
+                Text(device.name)
+                    .font(.custom(bar.fontFamily, size: 19))
+                    .foregroundColor(foreground)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                StatusPill(text: device.status, lit: device.isConnected, palette: palette)
+                VStack(spacing: 4) {
+                    Text(device.kind.rawValue.capitalized)
+                        .font(.custom(bar.fontFamily, size: 11))
+                        .foregroundColor(dim)
+                    Text(device.address.uppercased())
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundColor(dim.opacity(0.8))
+                }
+                Button { controller.toggle(device) } label: {
+                    HStack(spacing: 6) {
+                        if controller.busy == device.address {
+                            ProgressView().controlSize(.small).scaleEffect(0.6)
+                        } else {
+                            Image(systemName: device.isConnected ? "link.badge.plus" : "link")
+                        }
+                        Text(device.isConnected ? "Disconnect" : "Connect")
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(.black.opacity(0.82))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Capsule().fill(accent))
+                    .shadow(color: accent.opacity(0.55), radius: 10)
+                }
+                .buttonStyle(.plain)
+                .pressBounce()
+                .padding(.top, 4)
+                Spacer(minLength: 0)
+            }
+            .id(device.id)
+            .transition(.blurSwap)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 18)
+            .animation(.kLayout, value: selected)
+        }
+    }
+
     @ViewBuilder
     private func trailing(for device: BluetoothDevice) -> some View {
         if controller.busy == device.address {
@@ -233,8 +290,12 @@ struct BluetoothMenuView: View {
                 .scaleEffect(0.7)
                 .frame(width: 22, height: 22)
                 .transition(.scale.combined(with: .opacity))
-        } else {
-            StatusPill(text: device.isConnected ? "On" : "Off", lit: device.isConnected, palette: palette)
+        } else if device.isConnected {
+            // the full status is in the pane beside; a card only needs a mark
+            Circle()
+                .fill(accent)
+                .frame(width: 7, height: 7)
+                .shadow(color: accent, radius: 4)
                 .transition(.scale.combined(with: .opacity))
         }
     }

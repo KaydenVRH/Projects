@@ -23,9 +23,7 @@ public final class MusicPanel {
         self.playlists = playlists
         overlay = OverlayLauncher(
             viewModel: viewModel,
-            edge: .bottom,
-            align: .center,
-            margin: margin,
+            centered: true,
             size: { screen in
                 NSSize(
                     width: min(screen.frame.width * 0.8, 1060),
@@ -229,7 +227,7 @@ struct MusicPanelView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .modifier(PanelSurface(viewModel: viewModel, edge: .bottom, fallback: SheetShape(radius: 22)))
+        .modifier(PanelSurface(viewModel: viewModel, edge: .top, fallback: SheetShape(radius: 22)))
     }
 
     /// The index the arrow keys are moving, per tab.

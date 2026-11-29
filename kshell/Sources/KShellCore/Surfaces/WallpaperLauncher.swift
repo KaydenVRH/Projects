@@ -57,7 +57,7 @@ public enum WallpaperCatalog {
 
     /// A downsampled preview for `url`, built once and cached.
     static func thumbnail(for url: URL, maxPixel: Int = 512) -> NSImage? {
-        let key = url.path
+        let key = "\(url.path)@\(maxPixel)"
 
         cacheLock.lock()
         if let cached = thumbnails[key] {
@@ -88,8 +88,9 @@ public enum WallpaperCatalog {
     }
 }
 
-/// The wallpaper picker: a vertical sidebar of previews that slides in from the
-/// left edge of the screen.
+/// The wallpaper picker: a centred menu with the armed wallpaper big on the
+/// left, drifting the way a desktop would show it, and every wallpaper in a
+/// grid beside it.
 public final class WallpaperLauncher {
     private let overlay: OverlayLauncher
 
@@ -102,14 +103,8 @@ public final class WallpaperLauncher {
 
         overlay = OverlayLauncher(
             viewModel: viewModel,
-            edge: .leading,
-            margin: margin,
-            size: { screen in
-                NSSize(
-                    width: min(screen.frame.width * 0.32, 460),
-                    height: min(screen.frame.height * 0.84, 880)
-                )
-            },
+            centered: true,
+            size: MenuSize.large,
             content: { onClose in
                 // Built before the panel is ordered front, so the first frame
                 // SwiftUI paints is the finished content.
@@ -136,6 +131,8 @@ struct WallpaperLauncherView: View {
 
     @State private var selectedIndex = 0
     @State private var hovered: String?
+    /// The armed wallpaper at preview size, decoded off the main thread.
+    @State private var sharp: (id: String, image: NSImage)?
     @FocusState private var focused: Bool
     @Namespace private var highlight
 
@@ -148,8 +145,8 @@ struct WallpaperLauncherView: View {
         items.indices.contains(selectedIndex) ? items[selectedIndex] : nil
     }
 
-    /// Thumbnails sit two to a row.
-    private let columns = 2
+    /// Thumbnails sit three to a row.
+    private let columns = 3
 
     var body: some View {
         VStack(spacing: 0) {
@@ -162,10 +159,17 @@ struct WallpaperLauncherView: View {
             if items.isEmpty {
                 empty
             } else {
-                preview
-                    .padding(.horizontal, 14)
-                    .padding(.bottom, 10)
-                grid
+                GeometryReader { geo in
+                    HStack(spacing: 0) {
+                        preview
+                            .padding(.leading, 16)
+                            .padding(.trailing, 6)
+                            .padding(.vertical, 12)
+                            .frame(width: geo.size.width * 0.5)
+                        grid
+                            .frame(width: geo.size.width * 0.5)
+                    }
+                }
             }
             KitFooter(
                 hints: [("↑↓←→", "browse"), ("⏎", "apply")],
@@ -173,7 +177,7 @@ struct WallpaperLauncherView: View {
             ) { EmptyView() }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .modifier(PanelSurface(viewModel: viewModel, edge: .leading, fallback: sheet))
+        .modifier(PanelSurface(viewModel: viewModel, edge: .top, fallback: sheet))
         .focusable()
         .focusEffectDisabled()
         .focused($focused)
@@ -189,26 +193,36 @@ struct WallpaperLauncherView: View {
         .onPanelKey {
             refocus()
         }
+        .task(id: selectedItem?.id) {
+            guard let item = selectedItem, !item.isVideo else { return }
+            let url = item.url
+            let image = await Task.detached(priority: .userInitiated) {
+                WallpaperCatalog.thumbnail(for: url, maxPixel: 1400)
+            }.value
+            if let image, selectedItem?.id == item.id { sharp = (item.id, image) }
+        }
     }
 
-    private var sheet: SheetShape { SheetShape(radius: 22, corners: .trailing) }
+    private var sheet: SheetShape { SheetShape(radius: 22) }
 
     /// The armed wallpaper, big, drifting slowly like a desktop would show it.
     /// Moving the selection crossfades through a blur to the next one.
     private var preview: some View {
         ZStack(alignment: .bottomLeading) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.05))
-                if let item = selectedItem {
-                    KenBurns(seed: item.id) { thumbnail(item) }
-                        .id(item.id)
-                        .transition(.asymmetric(
-                            insertion: .opacity.combined(with: .scale(scale: 1.08)),
-                            removal: .opacity
-                        ))
+            // a clear box takes the size it's offered and the picture fills
+            // it; a filling image on its own grows its parent past the pane
+            RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.05))
+                .overlay {
+                    if let item = selectedItem {
+                        KenBurns(seed: item.id) { thumbnail(item, sharp: sharp?.id == item.id ? sharp?.image : nil) }
+                            .id(item.id)
+                            .transition(.asymmetric(
+                                insertion: .opacity.combined(with: .scale(scale: 1.08)),
+                                removal: .opacity
+                            ))
+                    }
                 }
-            }
-            .frame(height: 210)
+            .frame(maxHeight: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
 
             LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
@@ -246,7 +260,7 @@ struct WallpaperLauncherView: View {
                 .padding(14)
             }
         }
-        .frame(height: 210)
+        .frame(maxHeight: .infinity)
         .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
         .animation(.kLayout, value: selectedIndex)
     }
@@ -268,11 +282,12 @@ struct WallpaperLauncherView: View {
                                     withAnimation(.kSelect) { selectedIndex = index }
                                 }
                             }
-                            .cascade(index, from: .leading)
+                            .cascade(index, from: .top)
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 6)
+                .padding(.leading, 8)
+                .padding(.trailing, 16)
+                .padding(.vertical, 12)
             }
             .frame(maxHeight: .infinity)
             .onChange(of: selectedIndex) { _, newValue in
@@ -325,10 +340,10 @@ struct WallpaperLauncherView: View {
     }
 
     @ViewBuilder
-    private func thumbnail(_ item: WallpaperItem) -> some View {
+    private func thumbnail(_ item: WallpaperItem, sharp: NSImage? = nil) -> some View {
         ZStack {
             Rectangle().fill(Color.white.opacity(0.06))
-            if let image = item.image {
+            if let image = sharp ?? item.image {
                 Image(nsImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)

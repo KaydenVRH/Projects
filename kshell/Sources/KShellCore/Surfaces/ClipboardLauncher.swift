@@ -10,10 +10,8 @@ public final class ClipboardLauncher {
     public init(viewModel: BarViewModel, margin: CGFloat = 0) {
         overlay = OverlayLauncher(
             viewModel: viewModel,
-            margin: margin,
-            size: { screen in
-                NSSize(width: min(screen.frame.width * 0.5, 600), height: min(screen.frame.height * 0.6, 480))
-            },
+            centered: true,
+            size: MenuSize.medium,
             content: { onClose in
                 let entries = ClipboardHistory.shared.entries
                 let items = entries.enumerated().map { index, entry in

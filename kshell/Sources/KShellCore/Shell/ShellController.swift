@@ -543,12 +543,7 @@ public final class ShellController {
         calendarPanel?.hide()
         calendarPanel = CalendarPanel(viewModel: viewModel, margin: panelMargin)
         dashboard?.hide()
-        dashboard = DashboardPanel(viewModel: viewModel, margin: panelMargin, config: loader.config.dashboard) { [weak self] screen in
-            // The bar on that screen, when it sits along the top.
-            guard let self, self.loader.config.bar.edge == .top,
-                  let bar = self.bars.first(where: { $0.targetScreen == screen }) else { return nil }
-            return screen.frame.maxY - bar.visibleFrame.minY
-        }
+        dashboard = DashboardPanel(viewModel: viewModel, margin: panelMargin, config: loader.config.dashboard)
     }
 
     private func makeWallpaperLauncher() {

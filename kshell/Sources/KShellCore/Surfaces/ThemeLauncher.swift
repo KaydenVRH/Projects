@@ -357,6 +357,10 @@ public enum ThemeApplier {
 final class ThemeStore: ObservableObject {
     @Published var themes: [ThemeDefinition] = []
     @Published var activeName: String?
+    /// Each theme's wallpaper, downsampled, by theme name. Decoded off the
+    /// main thread: the flagship wallpapers are 6 MB PNGs, and decoding ten
+    /// of them as the panel opened stalled its animation.
+    @Published var previews: [String: NSImage] = [:]
     var config = ThemeLauncherConfig()
 
     func apply(_ theme: ThemeDefinition, then completion: () -> Void) {
@@ -364,11 +368,27 @@ final class ThemeStore: ObservableObject {
         activeName = theme.name
         completion()
     }
+
+    func loadPreviews() {
+        let wanted = themes.compactMap { theme -> (String, URL)? in
+            guard previews[theme.name] == nil, let path = theme.wallpaper, !path.isEmpty else { return nil }
+            return (theme.name, KShellPaths.resolve(path))
+        }
+        guard !wanted.isEmpty else { return }
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            for (name, url) in wanted {
+                guard let image = WallpaperCatalog.thumbnail(for: url, maxPixel: 1100) else { continue }
+                DispatchQueue.main.async { self?.previews[name] = image }
+            }
+        }
+    }
 }
 
-/// The theme picker: a sidebar that slides in from the right edge. Applying a
-/// theme re-colours kitty, neovim, kshell and the wallpaper, and the menu stays
-/// open so themes can be tried one after another.
+/// The theme picker: a centred menu with every theme as a card, two to a
+/// row, beside a big preview of the armed one — its wallpaper drifting, its
+/// palette, what it dresses. Applying a theme re-colours kitty, neovim,
+/// kshell and the wallpaper, and the menu stays open so themes can be tried
+/// one after another.
 public final class ThemeLauncher {
     private let store = ThemeStore()
     private let overlay: OverlayLauncher
@@ -377,14 +397,8 @@ public final class ThemeLauncher {
         let store = self.store
         overlay = OverlayLauncher(
             viewModel: viewModel,
-            edge: .trailing,
-            margin: margin,
-            size: { screen in
-                NSSize(
-                    width: min(screen.frame.width * 0.30, 420),
-                    height: min(screen.frame.height * 0.72, 700)
-                )
-            },
+            centered: true,
+            size: MenuSize.large,
             content: { onClose in
                 AnyView(ThemeLauncherView(
                     viewModel: viewModel,
@@ -399,13 +413,14 @@ public final class ThemeLauncher {
     func update(config: ThemeLauncherConfig, activeName: String?) {
         store.config = config
         // Only republish when something actually changed — an unrelated config
-        // reload shouldn't re-run the rows' animations.
+        // reload shouldn't re-run the cards' animations.
         if store.themes.map(\.name) != config.themes.map(\.name) {
             store.themes = config.themes
         }
         if store.activeName != activeName {
             store.activeName = activeName
         }
+        store.loadPreviews()
     }
 
     public func toggle() { overlay.toggle() }
@@ -425,6 +440,9 @@ struct ThemeLauncherView: View {
     @FocusState private var focused: Bool
     @Namespace private var highlight
 
+    /// Cards sit two to a row.
+    private let columns = 2
+
     init(
         viewModel: BarViewModel,
         store: ThemeStore,
@@ -436,7 +454,7 @@ struct ThemeLauncherView: View {
         self.onApply = onApply
         self.onClose = onClose
         // Start on the active theme: changing the selection in `onAppear` would
-        // run the row/scroll animations while the panel is still sliding in.
+        // run the card/scroll animations while the panel is still opening.
         let active = store.activeName ?? viewModel.theme.name
         _selectedIndex = State(initialValue: store.themes.firstIndex { $0.name == active } ?? 0)
     }
@@ -445,10 +463,10 @@ struct ThemeLauncherView: View {
     private var theme: Theme { viewModel.theme }
     private var accent: Color { theme.accent?.color ?? .accentColor }
     private var foreground: Color { theme.foreground?.color ?? .white }
-    private var sheet: SheetShape { SheetShape(radius: 22, corners: .leading) }
     private var activeName: String? { store.activeName ?? theme.name }
     private var themes: [ThemeDefinition] { store.themes }
     private var palette: KitPalette { KitPalette(theme: theme, bar: bar) }
+    private var selected: ThemeDefinition? { themes.indices.contains(selectedIndex) ? themes[selectedIndex] : nil }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -456,24 +474,36 @@ struct ThemeLauncherView: View {
             if themes.isEmpty {
                 empty
             } else {
-                list
+                GeometryReader { geo in
+                    HStack(spacing: 0) {
+                        grid
+                            .frame(width: geo.size.width * 0.56)
+                        preview
+                            .frame(width: geo.size.width * 0.44)
+                    }
+                }
             }
             footer
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .modifier(PanelSurface(viewModel: viewModel, edge: .trailing, fallback: sheet))
+        .modifier(PanelSurface(viewModel: viewModel, edge: .top, fallback: SheetShape(radius: 22)))
         .focusable()
         .focusEffectDisabled()   // the system focus ring is drawn as a rectangle,
                                  // which leaves red line stubs where the sheet's
                                  // rounded corners clip it
         .focused($focused)
         .modifier(VimListKeys(move: vimMove, jump: jump))
-        .onKeyPress(.upArrow) { vimMove(-1) }
-        .onKeyPress(.downArrow) { vimMove(1) }
+        .onKeyPress(.upArrow) { vimMove(-columns) }
+        .onKeyPress(.downArrow) { vimMove(columns) }
+        .onKeyPress(.leftArrow) { vimMove(-1) }
+        .onKeyPress(.rightArrow) { vimMove(1) }
         .onKeyPressOnce(.return) { applySelection(); return .handled }
         .onKeyPress(.escape) { onClose(); return .handled }
         .onExitCommand { onClose() }
-        .onAppear { refocus() }
+        .onAppear {
+            store.loadPreviews()
+            refocus()
+        }
         .onPanelKey {
             refocus()
         }
@@ -488,26 +518,30 @@ struct ThemeLauncherView: View {
         )
     }
 
-    private var list: some View {
+    // MARK: - the cards
+
+    private var grid: some View {
         ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
-                LazyVStack(spacing: 8) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns),
+                          spacing: 10) {
                     ForEach(Array(themes.enumerated()), id: \.element.name) { index, item in
-                        row(item, selected: index == selectedIndex, active: item.name == activeName)
+                        card(item, selected: index == selectedIndex, active: item.name == activeName)
                             .id(item.name)
                             .onTapGesture {
-                                selectedIndex = index
-                                applySelection()
+                                if selectedIndex == index {
+                                    applySelection()
+                                } else {
+                                    withAnimation(.kSelect) { selectedIndex = index }
+                                }
                             }
-                            .cascade(index, from: .trailing)
+                            .cascade(index, from: .top)
                     }
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .scrollTargetLayout()
+                .padding(.leading, 16)
+                .padding(.trailing, 8)
+                .padding(.vertical, 12)
             }
-            .scrollTargetBehavior(.viewAligned)
-            .frame(maxHeight: .infinity)
             .onChange(of: selectedIndex) { _, newValue in
                 guard themes.indices.contains(newValue) else { return }
                 withAnimation(.kLayout) {
@@ -517,17 +551,22 @@ struct ThemeLauncherView: View {
         }
     }
 
-    private func row(_ item: ThemeDefinition, selected: Bool, active: Bool) -> some View {
+    private func card(_ item: ThemeDefinition, selected: Bool, active: Bool) -> some View {
         let open = selected || hovered == item.name
         let flagship = Flagship(item)
         // a flagship is dressed in its own colours, not the picker's
-        let ownAccent = item.accent.flatMap { RGBA(hex: $0) }?.color ?? accent
-        let ownHighlight = item.highlight.flatMap { RGBA(hex: $0) }?.color ?? accent
-        return HStack(spacing: 14) {
-            orbs(item, fanned: open)
-                .frame(width: 100, height: 40, alignment: .leading)
+        let ownAccent = colour(item.accent) ?? accent
+        let ownHighlight = colour(item.highlight) ?? accent
+        return HStack(spacing: 12) {
+            thumbnail(item)
+                .frame(width: 84, height: 54)
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .stroke(ownAccent.opacity(open ? 0.9 : 0.25), lineWidth: open ? 1.4 : 1))
+                .shadow(color: ownAccent.opacity(open ? 0.5 : 0), radius: 8)
+                .scaleEffect(open ? 1.04 : 1)
 
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 6) {
                 if let flagship {
                     FlagshipName(flagship: flagship, name: item.name, family: bar.fontFamily,
                                  accent: ownAccent, highlight: ownHighlight,
@@ -537,16 +576,8 @@ struct ThemeLauncherView: View {
                         .font(.custom(bar.fontFamily, size: 14.5))
                         .foregroundColor(selected ? foreground : foreground.opacity(0.78))
                 }
-                HStack(spacing: 4) {
-                    ForEach(targets(item), id: \.self) { target in
-                        Text(target)
-                            .font(.custom(bar.fontFamily, size: 9))
-                            .foregroundColor(foreground.opacity(0.55))
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(Color.white.opacity(0.07)))
-                    }
-                }
+                orbs(item, fanned: open)
+                    .frame(height: 16, alignment: .leading)
             }
             Spacer(minLength: 0)
             if active {
@@ -554,8 +585,8 @@ struct ThemeLauncherView: View {
                     .transition(.scale.combined(with: .opacity))
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        .padding(10)
+        .frame(minHeight: 78)
         .flagshipFlair(flagship, accent: ownAccent, highlight: ownHighlight, open: open)
         .kitCard(selected: selected, hovered: hovered == item.name, palette: palette, highlight: highlight)
         .contentShape(Rectangle())
@@ -564,22 +595,152 @@ struct ThemeLauncherView: View {
         .animation(.kBouncy, value: active)
     }
 
-    /// The theme's colours as overlapping discs that fan out when the row is
+    /// The theme's colours as overlapping discs that fan out when the card is
     /// armed or under the pointer — the background disc carries the others.
     private func orbs(_ item: ThemeDefinition, fanned: Bool) -> some View {
-        let colours = [item.background, item.accent, item.highlight, item.dim]
-        return HStack(spacing: fanned ? 3 : -9) {
+        let colours = [item.background, item.accent, item.highlight, item.mid, item.dim]
+        return HStack(spacing: fanned ? 3 : -6) {
             ForEach(Array(colours.enumerated()), id: \.offset) { index, hex in
                 Circle()
-                    .fill(hex.flatMap { RGBA(hex: $0) }?.color ?? Color.white.opacity(0.08))
+                    .fill(colour(hex) ?? Color.white.opacity(0.08))
                     .overlay(Circle().stroke(Color.white.opacity(0.22), lineWidth: 1))
-                    .frame(width: 22, height: 22)
-                    .shadow(color: .black.opacity(0.3), radius: 3, y: 1)
+                    .frame(width: 14, height: 14)
+                    .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
                     .zIndex(Double(colours.count - index))
-                    .offset(y: fanned ? (index % 2 == 0 ? -3 : 3) : 0)
-                    .rotationEffect(.degrees(fanned ? Double(index) * 6 - 9 : 0))
+                    .offset(y: fanned ? (index % 2 == 0 ? -2 : 2) : 0)
             }
         }
+    }
+
+    /// The theme's wallpaper, or its colours washed together until it loads.
+    @ViewBuilder
+    private func thumbnail(_ item: ThemeDefinition) -> some View {
+        if let image = store.previews[item.name] {
+            Image(nsImage: image)
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+                .transition(.opacity)
+        } else {
+            LinearGradient(colors: [colour(item.background) ?? .black, colour(item.accent) ?? accent,
+                                    colour(item.highlight) ?? accent],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+                .opacity(0.6)
+        }
+    }
+
+    // MARK: - the preview
+
+    @ViewBuilder
+    private var preview: some View {
+        if let item = selected {
+            let ownAccent = colour(item.accent) ?? accent
+            let ownHighlight = colour(item.highlight) ?? accent
+            let active = item.name == activeName
+            VStack(alignment: .leading, spacing: 14) {
+                ZStack(alignment: .bottomLeading) {
+                    // a clear box takes the size it's offered, and the picture
+                    // fills it — a filling image on its own grows its parent
+                    Color.clear
+                        .overlay {
+                            KenBurns(seed: item.name) { thumbnail(item) }
+                                .id(item.name)
+                                .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 1.08)),
+                                                        removal: .opacity))
+                        }
+                        .clipped()
+                    LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
+                        .allowsHitTesting(false)
+                    HStack(alignment: .bottom) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            if let flagship = Flagship(item) {
+                                FlagshipName(flagship: flagship, name: item.name, family: bar.fontFamily,
+                                             accent: ownAccent, highlight: ownHighlight, foreground: .white, open: true)
+                                    .scaleEffect(1.35, anchor: .bottomLeading)
+                                    .padding(.bottom, 4)
+                            } else {
+                                Text(item.name).font(.custom(bar.fontFamily, size: 20)).foregroundColor(.white)
+                            }
+                            Text(item.shader.map { "live wallpaper · \($0)" } ?? "still wallpaper")
+                                .font(.custom(bar.fontFamily, size: 10.5))
+                                .foregroundColor(.white.opacity(0.7))
+                        }
+                        .id("label-\(item.name)")
+                        .transition(.blurSwap)
+                        Spacer()
+                        applyButton(item, active: active, tint: ownAccent)
+                    }
+                    .padding(16)
+                }
+                .frame(maxHeight: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(ownAccent.opacity(0.4), lineWidth: 1))
+                .shadow(color: ownAccent.opacity(0.35), radius: 16)
+
+                swatches(item)
+                    .id("swatches-\(item.name)")
+                    .transition(.opacity)
+
+                HStack(spacing: 6) {
+                    Text("Dresses")
+                        .font(.custom(bar.fontFamily, size: 10.5))
+                        .foregroundColor(foreground.opacity(0.5))
+                    ForEach(targets(item), id: \.self) { target in
+                        Text(target)
+                            .font(.custom(bar.fontFamily, size: 10))
+                            .foregroundColor(foreground.opacity(0.75))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(Capsule().fill(ownAccent.opacity(0.14)))
+                            .overlay(Capsule().stroke(ownAccent.opacity(0.35), lineWidth: 0.8))
+                    }
+                }
+            }
+            .padding(.leading, 8)
+            .padding(.trailing, 16)
+            .padding(.vertical, 12)
+            .animation(.kLayout, value: selectedIndex)
+        }
+    }
+
+    /// The palette as named discs with their values.
+    private func swatches(_ item: ThemeDefinition) -> some View {
+        let named: [(String, String?)] = [("accent", item.accent), ("highlight", item.highlight), ("mid", item.mid),
+                                          ("text", item.foreground), ("dim", item.dim), ("glass", item.background)]
+        return HStack(spacing: 0) {
+            ForEach(Array(named.enumerated()), id: \.offset) { _, entry in
+                VStack(spacing: 5) {
+                    Circle()
+                        .fill(colour(entry.1) ?? .clear)
+                        .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 1))
+                        .frame(width: 26, height: 26)
+                        .shadow(color: (colour(entry.1) ?? .clear).opacity(0.6), radius: 5)
+                    Text(entry.0)
+                        .font(.custom(bar.fontFamily, size: 9.5))
+                        .foregroundColor(foreground.opacity(0.65))
+                    Text((entry.1 ?? "—").uppercased().prefix(7))
+                        .font(.system(size: 8.5, design: .monospaced))
+                        .foregroundColor(foreground.opacity(0.4))
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    private func applyButton(_ item: ThemeDefinition, active: Bool, tint: Color) -> some View {
+        Button { applySelection() } label: {
+            HStack(spacing: 5) {
+                Image(systemName: active ? "checkmark.circle.fill" : "paintbrush.pointed.fill")
+                Text(active ? "Wearing it" : "Wear it")
+            }
+            .font(.system(size: 11.5, weight: .semibold))
+            .foregroundColor(.black.opacity(0.82))
+            .padding(.horizontal, 13)
+            .padding(.vertical, 7)
+            .background(Capsule().fill(tint))
+            .shadow(color: tint.opacity(0.6), radius: 9)
+        }
+        .buttonStyle(.plain)
+        .pressBounce()
     }
 
     /// Which tools this theme touches.
@@ -588,12 +749,17 @@ struct ThemeLauncherView: View {
         if item.kitty?.isEmpty == false { parts.append("kitty") }
         if item.nvim?.isEmpty == false { parts.append("nvim") }
         if item.claude?.isEmpty == false { parts.append("claude") }
-        if item.wallpaper?.isEmpty == false { parts.append("wallpaper") }
+        if item.wallpaper?.isEmpty == false || item.shader?.isEmpty == false { parts.append("wallpaper") }
+        parts += ["tmux", "kshell"]
         return parts
     }
 
+    private func colour(_ hex: String?) -> Color? {
+        hex.flatMap { RGBA(hex: $0) }?.color
+    }
+
     private var footer: some View {
-        KitFooter(hints: [("↑↓", "browse"), ("⏎", "apply")], palette: palette) {
+        KitFooter(hints: [("↑↓←→", "browse"), ("⏎", "wear")], palette: palette) {
             Text("\(themes.count) themes")
                 .font(.custom(bar.fontFamily, size: 10.5))
                 .foregroundColor(foreground.opacity(0.5))

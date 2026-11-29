@@ -11,14 +11,13 @@ final class DashboardPanel {
 
     /// `below` is how far down a screen's bar reaches, so the dashboard
     /// drops from under it rather than over it.
-    init(viewModel: BarViewModel, margin: CGFloat, config: DashboardConfig, below: @escaping (NSScreen) -> CGFloat?) {
+    init(viewModel: BarViewModel, margin: CGFloat, config: DashboardConfig) {
         data.location = config.location
         data.repoRoots = config.repos
         let data = data
         overlay = OverlayLauncher(
             viewModel: viewModel,
-            edge: .top,
-            margin: margin,
+            centered: true,
             size: { screen in
                 NSSize(width: min(screen.frame.width * 0.62, 880), height: min(screen.frame.height * 0.78, 610))
             },
@@ -26,7 +25,6 @@ final class DashboardPanel {
                 AnyView(DashboardView(viewModel: viewModel, data: data, media: .shared, onClose: onClose))
             }
         )
-        overlay.marginOn = { screen in below(screen) ?? margin }
         overlay.onShow = {
             data.start()
             MediaMonitor.shared.start()
@@ -87,7 +85,7 @@ struct DashboardView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .modifier(PanelSurface(viewModel: viewModel, edge: .top, fallback: SheetShape(radius: 22, corners: .bottom)))
+        .modifier(PanelSurface(viewModel: viewModel, edge: .top, fallback: SheetShape(radius: 22)))
         .focusable()
         .focusEffectDisabled()
         .focused($focused)

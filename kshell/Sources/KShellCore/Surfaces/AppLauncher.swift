@@ -83,13 +83,8 @@ public final class AppLauncher {
         }
         overlay = OverlayLauncher(
             viewModel: viewModel,
-            margin: margin,
-            size: { screen in
-                NSSize(
-                    width: min(screen.frame.width * 0.7, 900),
-                    height: min(screen.frame.height * 0.72, 620)
-                )
-            },
+            centered: true,
+            size: MenuSize.medium,
             content: { onClose in
                 AnyView(LauncherView(
                     viewModel: viewModel,

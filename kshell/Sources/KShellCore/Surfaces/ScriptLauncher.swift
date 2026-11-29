@@ -56,13 +56,8 @@ public final class ScriptLauncher {
         self.directory = directory
         overlay = OverlayLauncher(
             viewModel: viewModel,
-            margin: margin,
-            size: { screen in
-                NSSize(
-                    width: min(screen.frame.width * 0.5, 640),
-                    height: min(screen.frame.height * 0.5, 420)
-                )
-            },
+            centered: true,
+            size: MenuSize.medium,
             content: { [directory] onClose in
                 let scripts = ScriptCatalog.load(directory: directory)
                 let items = scripts.map {

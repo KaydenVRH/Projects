@@ -113,6 +113,9 @@ public final class OverlayPanel: NSPanel {
         style: PanelStyle? = nil,
         glass: ((NSScreen) -> SurfaceGlass?)? = nil,
         takesKeyboard: Bool = true,
+        /// In the middle of the screen, free of any edge, rather than at
+        /// `edge`: `edge` then only says which way the panel opens.
+        centered: Bool = false,
         content: AnyView
     ) {
         let screenFrame = screen.frame
@@ -125,8 +128,8 @@ public final class OverlayPanel: NSPanel {
             case .center: return screenFrame.midX - width / 2
             }
         }
-        let x: CGFloat
-        let y: CGFloat
+        var x: CGFloat
+        var y: CGFloat
         switch edge {
         case .bottom:
             x = alignedX(size.width)
@@ -146,7 +149,11 @@ public final class OverlayPanel: NSPanel {
         // A floating panel rests a little off the frame (and off the bar,
         // when it hangs from the top of a side).
         var gap = CGVector.zero
-        if PanelTimelines.floating {
+        if centered {
+            // the middle of what the bar leaves, a touch high of the true centre
+            x = (screenFrame.midX - size.width / 2).rounded()
+            y = (screenFrame.midY - size.height / 2 - MenuSize.barAllowance / 2 + 6).rounded()
+        } else if PanelTimelines.floating {
             let g = PanelTimelines.floatGap
             switch edge {
             case .bottom: gap.dy = g

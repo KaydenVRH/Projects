@@ -49,7 +49,7 @@ public final class PowerMenu {
     public init(viewModel: BarViewModel, margin: CGFloat = 0) {
         overlay = OverlayLauncher(
             viewModel: viewModel,
-            margin: margin,
+            centered: true,
             size: { screen in
                 NSSize(width: min(screen.frame.width * 0.5, 600), height: min(screen.frame.height * 0.6, 410))
             },

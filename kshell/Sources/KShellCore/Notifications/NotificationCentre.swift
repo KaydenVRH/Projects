@@ -63,14 +63,8 @@ final class NotificationCentre {
         self.box = box
         overlay = OverlayLauncher(
             viewModel: viewModel,
-            edge: .trailing,
-            margin: margin,
-            size: { screen in
-                NSSize(
-                    width: min(screen.frame.width * 0.33, 440),
-                    height: min(screen.frame.height * 0.80, 760)
-                )
-            },
+            centered: true,
+            size: MenuSize.medium,
             content: { onClose in
                 AnyView(NotificationCentreView(
                     viewModel: viewModel,
@@ -113,7 +107,7 @@ struct NotificationCentreView: View {
     private var foreground: Color { theme.foreground?.color ?? .white }
     private var dim: Color { (theme.dim ?? theme.foreground)?.color ?? .gray }
     private var palette: KitPalette { KitPalette(theme: theme, bar: bar) }
-    private var sheet: SheetShape { SheetShape(radius: 22, corners: .leading) }
+    private var sheet: SheetShape { SheetShape(radius: 22) }
     private var items: [KShellNotification] { store.items }
 
     var body: some View {
@@ -127,7 +121,7 @@ struct NotificationCentreView: View {
             footer
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .modifier(PanelSurface(viewModel: viewModel, edge: .trailing, fallback: sheet))
+        .modifier(PanelSurface(viewModel: viewModel, edge: .top, fallback: sheet))
         .focusable()
         .focusEffectDisabled()
         .focused($focused)

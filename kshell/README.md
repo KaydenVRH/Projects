@@ -495,13 +495,17 @@ glass lag the content and snap into place at the end of the animation. Five pane
   down and log out go through loginwindow, so macOS asks "Are you sure…?" with
   its usual countdown: a stray Enter can't take the machine down.
 
-**Calendar** — the month, with today lit, and a big clock.
+**Calendar** — the month big, with today lit and a dot under each day that
+has something on; beside it a big clock and the armed day's events.
 - Open by clicking the clock, or `kshell trigger calendar_toggle`.
-- `←`/`→` or `h`/`l` step through months, `t` comes back to today. Weeks start
+- The arrows walk the days (a week at a time up and down), `h`/`l` or `[`/`]`
+  step through months, `t` comes back to today, a click arms a day. Weeks start
   on the system's first weekday; the header has the week and day of the year,
   and a line under the clock fills as the day goes.
+- Events come from EventKit with the access the dashboard asks for; without it
+  the agenda says so.
 
-**Dashboard** — the day at a glance, dropped from under the bar.
+**Dashboard** — the day at a glance, in the middle of the screen.
 - Open with `kshell trigger dashboard_toggle` (alt-d in the dotfiles); `r`
   refreshes, `space` plays/pauses, `esc` closes.
 - Six cards in the theme's own geometry: the time and how much of the day has
@@ -517,10 +521,19 @@ glass lag the content and snap into place at the end of the animation. Five pane
   and the media centre and counts who is watching, so closing one doesn't stop
   the others.
 
+**Where menus open.** Every menu — apps, scripts, clipboard, power, music,
+the dashboard, Bluetooth, the calendar, notifications, wallpapers and themes —
+opens in the middle of the screen, free of the frame, in one of two shared sizes
+(`MenuSize.large` for the two-pane ones, `.medium` for single lists), and opens
+downward with the theme's motion. Only the media island (part of the bar) and
+notification cards stay at an edge.
+
 **Bluetooth menu** — paired devices, connect/disconnect, radio power.
 - Open with `kshell trigger bluetooth_menu_toggle`.
-- A right-edge sidebar like the other menus; `⏎` connects or disconnects the
-  selected device, `p` turns the radio on/off, `r` refreshes, `j`/`k` walk.
+- A centred menu like the others: the devices as cards two to a row, beside a
+  close look at the armed one (its icon big, status, kind, address and a
+  Connect/Disconnect button). `⏎` connects or disconnects it, `p` turns the
+  radio on/off, `r` refreshes, the arrows or `j`/`k` walk.
 - Driven by `IOBluetooth` directly (no `blueutil`): the paired list is read from
   `IOBluetoothDevice.pairedDevices()` and the action is `openConnection()` /
   `closeConnection()`. Connecting blocks until the device answers or pages out,
@@ -531,11 +544,12 @@ glass lag the content and snap into place at the end of the animation. Five pane
   `kshell trigger bluetooth_power on|off|toggle`.
 - `[bluetooth] enabled = false` removes it.
 
-**Wallpaper launcher** — a left sidebar of preview rows that grows out of the
-left edge (rounded right corners).
+**Wallpaper launcher** — a centred menu: the armed wallpaper big on the left,
+drifting slowly, sharp (decoded off the main thread at preview size), and every
+wallpaper in a three-column grid beside it.
 - Open with `kshell trigger wallpaper_launcher_toggle`.
-- `↑`/`↓` browse, `⏎` applies, `Esc` closes; click a row to select it, click
-  it again to apply.
+- The arrows browse, `⏎` applies, `Esc` closes; click a tile to select it,
+  click it again to apply.
 - Images are set natively (`NSWorkspace.setDesktopImageURL` on every display);
   videos (`.mp4`/`.mov`) are handed to `lwp` if present.
 - Configure the scanned directories:
@@ -547,12 +561,14 @@ left edge (rounded right corners).
 Both accept `*_open` / `*_close` events, scan on open, and use the same `[bar]`
 background/blur/corner radius and `[theme]` colors as the bar.
 
-**Theme launcher** — a right sidebar that grows out of the right edge (rounded
-left corners) and re-colours your whole setup at once: kitty, neovim, kshell
-itself, and the desktop wallpaper.
+**Theme launcher** — a centred menu that re-colours your whole setup at once:
+kitty, neovim, kshell itself, and the desktop wallpaper. Every theme is a card,
+two to a row, with its wallpaper and its colours; beside them the armed theme
+is shown big — its wallpaper drifting, its palette with the values, what it
+dresses, and a button to wear it.
 - Open with `kshell trigger theme_launcher_toggle`.
-- `↑`/`↓` browse, `⏎` or click applies, `Esc` closes. It stays open after
-  applying so you can flip through themes and try them.
+- The arrows browse, `⏎` or a second click applies, `Esc` closes. It stays
+  open after applying so you can flip through themes and try them.
 - Applying rewrites only the relevant values in each config (comments and
   layout are preserved): the kitty `include` line (then `SIGUSR1`s kitty to
   reload), `vim.cmd.colorscheme(...)` plus the lualine palette in `init.lua`,
@@ -815,9 +831,9 @@ window ignores the mouse.
 
 ### Notification centre (`[notifications]`)
 
-A right-edge sidebar, built from the same `OverlayLauncher` as the theme
-launcher — so it grows out of the edge, borrows the frame's glass and takes the
-keyboard — plus a card that slides out of the same edge, under the bar, when
+A centred menu, built from the same `OverlayLauncher` as the theme launcher —
+so it opens with the theme's motion, borrows the frame's glass and takes the
+keyboard — plus a card that slides out of the right edge, under the bar, when
 something arrives.
 
 Two sources feed one list (`NotificationStore`):
