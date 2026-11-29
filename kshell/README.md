@@ -422,7 +422,7 @@ glass lag the content and snap into place at the end of the animation. Five pane
   and a line under the clock fills as the day goes.
 
 **Dashboard** — the day at a glance, dropped from under the bar.
-- Open with `kshell trigger dashboard_toggle` (alt-g in the dotfiles); `r`
+- Open with `kshell trigger dashboard_toggle` (alt-d in the dotfiles); `r`
   refreshes, `space` plays/pauses, `esc` closes.
 - Six cards in the theme's own geometry: the time and how much of the day has
   gone; the weather (wttr.in, found by your network address unless
