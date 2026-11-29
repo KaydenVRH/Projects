@@ -359,6 +359,7 @@ files fall back to defaults.
 theme          = "oxocarbon"   # any of the 53 theme names
 transparent    = false         # let the terminal background show through
 animations     = true          # tab shimmer, rainbow dashes, splash, fx
+flair          = true          # flagship themes come alive (needs animations)
 bar_stats      = true          # context bar: language, buffers, clock
 status_bar_top = false         # status bar above the buffer bar
 fx_mode        = 0             # 0 off, 1 gentle, 2 breathing, 3 warm
