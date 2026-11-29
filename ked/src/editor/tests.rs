@@ -724,3 +724,44 @@ fn git_marks_follow_edits_against_head() {
     assert!(screen.contains('┃'), "gutter mark drawn");
     assert!(screen.contains(" +"), "counts in the context bar: {screen}");
 }
+
+// ── flair ──────────────────────────────────────────────────────
+
+#[test]
+fn flair_plays_every_beat_without_touching_the_text() {
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
+
+    let source = "fn main() {\n    let stars = vec![\"sirius\", \"vega\"];\n    for s in &stars {\n        println!(\"{s}\");\n    }\n}";
+    for theme in ["stark", "arcane", "neon", "eclipse", "abyss"] {
+        let mut ed = vim(source);
+        ed.theme = ThemeKind::from_str(theme).unwrap();
+        ed.animations = true;
+        ed.flair.enabled = true;
+        let mut term = Terminal::new(TestBackend::new(100, 30)).unwrap();
+        let mut frame = |ed: &mut Editor| {
+            term.draw(|f| ed.render(f)).unwrap();
+            let buf = term.backend().buffer().clone();
+            (0..buf.area.height)
+                .map(|y| (0..buf.area.width).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>())
+                .collect::<Vec<_>>()
+        };
+        frame(&mut ed);
+        // Type, delete, yank, paste, undo, jump, and every effect in flight.
+        typ(&mut ed, "jA // twinkle<esc>");
+        typ(&mut ed, "yyjddpuGgg");
+        for _ in 0..30 {
+            let screen = frame(&mut ed);
+            for (row, line) in ed.lines.iter().enumerate() {
+                let shown = &screen[1 + row];
+                // The text right after the gutter is exactly the line.
+                let start = shown.find('│').unwrap() + '│'.len_utf8();
+                assert!(
+                    shown[start..].starts_with(line.as_str()),
+                    "{theme}: line {row} drawn as {shown:?}"
+                );
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+}

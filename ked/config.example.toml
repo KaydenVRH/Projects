@@ -19,6 +19,7 @@
 theme          = "oxocarbon"
 transparent    = false      # let the terminal background show through
 animations     = true       # tab shimmer, rainbow dashes, splash
+flair          = true       # flagship themes come alive (:flair toggles)
 bar_stats      = true       # language/buffers/clock context bar
 status_bar_top = false      # status bar above the buffer bar
 fx_mode        = 0          # 0 off, 1 gentle, 2 breathing, 3 warm

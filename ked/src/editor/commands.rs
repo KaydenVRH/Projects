@@ -184,6 +184,11 @@ impl Editor {
                     }
                 }
             }
+            // :flair — the flagship themes' animations on/off
+            "flair" => {
+                self.flair.enabled = !self.flair.enabled;
+                self.flash = Some(format!("flair {}", if self.flair.enabled { "on" } else { "off" }));
+            }
             // :theme <name> — switch theme
             "theme" if parts.len() > 1 => {
                 let name = parts[1].to_lowercase();

@@ -35,6 +35,12 @@ pub struct Config {
     #[serde(default = "default_animations")]
     pub animations: bool,
 
+    /// The flagship themes' animations (stark, arcane, neon, eclipse,
+    /// abyss): ambient life, a horizon past the end of the file, and
+    /// reactions to typing, deleting, saving.  Needs `animations`.
+    #[serde(default = "default_animations")]
+    pub flair: bool,
+
     /// Show the info bar on the right of the buffer bar: language,
     /// buffer position, line count, now-playing music, and clock.
     /// Defaults to true.
@@ -183,6 +189,7 @@ pub fn example() -> String {
          theme          = \"oxocarbon\"\n\
          transparent    = false      # let the terminal background show through\n\
          animations     = true       # tab shimmer, rainbow dashes, splash\n\
+         flair          = true       # flagship themes come alive (:flair toggles)\n\
          bar_stats      = true       # language/buffers/clock context bar\n\
          status_bar_top = false      # status bar above the buffer bar\n\
          fx_mode        = 0          # 0 off, 1 gentle, 2 breathing, 3 warm\n\
@@ -244,6 +251,7 @@ mod tests {
             "status_bar_top",
             "transparent",
             "animations",
+            "flair",
             "bar_stats",
             "fx_mode",
             "opacity",

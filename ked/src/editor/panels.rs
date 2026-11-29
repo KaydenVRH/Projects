@@ -395,6 +395,7 @@ impl Editor {
             Line::from("  objects: iw aw iW aW i\" a\" i' a' i( a( i{ a{ i[ a[ i< a< ip ap"),
             Line::from("  x X D C s S J ~ r<c> p P * #   . repeats the last change"),
             Line::from("  :s/old/new/gi  :%s/…  :a,bs/…   regex, $1 or & in the replacement"),
+            Line::from("  :flair toggles the flagship themes' animations (stark arcane neon eclipse abyss)"),
             Line::from(""),
             Line::from(Span::styled("Buffers & Files", theme.keyword)),
             Line::from(format!(

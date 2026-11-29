@@ -1,0 +1,1184 @@
+//! Flair: the flagship themes come alive.
+//!
+//! Stark, Arcane, Neon, Eclipse and Abyss each get three layers of motion,
+//! drawn after the text so they never cover it (particles only land on blank
+//! cells; the few effects that touch text only tint it):
+//!
+//! - **Ambient life** in the empty space around the code: fireflies, stars,
+//!   bubbles and fish, glitch bars, HUD scan lines.
+//! - **A horizon** below the end of the file, when there is room: a synthwave
+//!   grid and sun, a turning magic circle, an eclipse with its corona, a
+//!   seabed with swaying kelp, an arc reactor.
+//! - **Reactions** to what you do: typing throws sparks / motes / stardust /
+//!   bubbles; deleting makes the text glitch, dissolve into runes, burn or
+//!   sink; saving sends a scan line, a magic circle, a corona flash or a sonar
+//!   ping across the screen; yanking, pasting, undoing, jumping and entering
+//!   insert mode all have their own beat.
+//!
+//! Everything is frame-time based and capped, and `animations = false`,
+//! `flair = false` or `:flair` turn it off.
+
+use super::*;
+use ratatui::buffer::Buffer;
+
+/// Which flagship is on (or none: then flair stays still).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Flavor {
+    Stark,
+    Arcane,
+    Neon,
+    Eclipse,
+    Abyss,
+}
+
+impl Flavor {
+    pub fn of(theme: ThemeKind) -> Option<Flavor> {
+        match theme {
+            ThemeKind::Stark => Some(Flavor::Stark),
+            ThemeKind::Arcane => Some(Flavor::Arcane),
+            ThemeKind::Neon => Some(Flavor::Neon),
+            ThemeKind::Eclipse => Some(Flavor::Eclipse),
+            ThemeKind::Abyss => Some(Flavor::Abyss),
+            _ => None,
+        }
+    }
+}
+
+/// Something that happened, for the effects to answer.
+#[derive(Debug, Clone)]
+pub enum Beat {
+    /// A character typed at a screen cell.
+    Type(u16, u16),
+    /// Enter in insert mode.
+    Newline(u16, u16),
+    /// Backspace.
+    Erase(u16, u16),
+    /// Text removed at a screen row (its first few lines), from a column.
+    Delete(u16, u16, Vec<String>),
+    /// Lines copied: screen rows first..=last.
+    Yank(u16, u16),
+    /// Text put in: screen rows first..=last.
+    Paste(u16, u16),
+    Save,
+    Undo,
+    /// Into insert mode at a cell.
+    Insert(u16, u16),
+    /// A long cursor jump, from one cell to another.
+    Jump((u16, u16), (u16, u16)),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Motion {
+    /// Straight line with gravity.
+    Ballistic,
+    /// Rising with a sideways sway (motes, bubbles).
+    Sway,
+    /// Drifting about at random (fireflies).
+    Wander,
+}
+
+#[derive(Debug, Clone)]
+struct Particle {
+    x: f32,
+    y: f32,
+    vx: f32,
+    vy: f32,
+    gravity: f32,
+    age: f32,
+    life: f32,
+    glyphs: &'static [&'static str],
+    from: Color,
+    to: Color,
+    motion: Motion,
+    seed: f32,
+}
+
+/// An expanding ring (save, sonar, corona).
+#[derive(Debug, Clone)]
+struct Ring {
+    x: f32,
+    y: f32,
+    age: f32,
+    life: f32,
+    reach: f32,
+    glyph: &'static str,
+    color: Color,
+    /// Runes along the ring rather than one glyph.
+    runes: bool,
+}
+
+/// A full-width line that sweeps the screen (save, undo).
+#[derive(Debug, Clone)]
+struct Sweep {
+    age: f32,
+    life: f32,
+    color: Color,
+    up: bool,
+    glyph: &'static str,
+}
+
+/// A brief tint over some rows (yank, paste, insert).
+#[derive(Debug, Clone)]
+struct Glow {
+    first: u16,
+    last: u16,
+    age: f32,
+    life: f32,
+    color: Color,
+}
+
+/// A fish swimming across (Abyss).
+#[derive(Debug, Clone)]
+struct Fish {
+    x: f32,
+    y: u16,
+    speed: f32,
+    body: &'static str,
+    color: Color,
+}
+
+#[derive(Debug)]
+pub struct Flair {
+    pub enabled: bool,
+    particles: Vec<Particle>,
+    rings: Vec<Ring>,
+    sweeps: Vec<Sweep>,
+    glows: Vec<Glow>,
+    fish: Vec<Fish>,
+    rng: std::cell::Cell<u64>,
+    last: Option<Instant>,
+    clock: f32,
+    ambient_due: f32,
+    shooting_due: f32,
+    /// A torn row: which, time left, and whether it may shift the text
+    /// (only right after a delete; ambient glitches touch blanks only).
+    glitch: Option<(u16, f32, bool)>,
+    /// The flagship drawn last, so a theme switch can clear the stage.
+    shown: Option<Flavor>,
+    /// Where the text area was last drawn, its gutter, and the first row
+    /// past the end of the file.
+    pub(super) area: Rect,
+    pub(super) gutter: u16,
+    pub(super) eof_row: u16,
+}
+
+impl Default for Flair {
+    fn default() -> Self {
+        Flair {
+            enabled: true,
+            particles: Vec::new(),
+            rings: Vec::new(),
+            sweeps: Vec::new(),
+            glows: Vec::new(),
+            fish: Vec::new(),
+            rng: std::cell::Cell::new(0x9e37_79b9_7f4a_7c15),
+            last: None,
+            clock: 0.0,
+            ambient_due: 0.0,
+            shooting_due: 4.0,
+            glitch: None,
+            shown: None,
+            area: Rect::default(),
+            gutter: 0,
+            eof_row: u16::MAX,
+        }
+    }
+}
+
+const MAX_PARTICLES: usize = 500;
+
+// Glyph sets.
+const SPARKS: &[&str] = &["✦", "+", "·", "*", "⋆"];
+const NEON_BITS: &[&str] = &["▚", "▞", "▓", "▒", "░"];
+const MOTES: &[&str] = &["✧", "⋆", "˚", "·", "✦", "∗"];
+const RUNES: &[&str] = &["ᚠ", "ᚢ", "ᚦ", "ᚨ", "ᚱ", "ᚲ", "ᚷ", "ᚹ", "ᚺ", "ᚾ", "ᛁ", "ᛃ", "ᛇ", "ᛉ", "ᛊ", "ᛏ"];
+const STARDUST: &[&str] = &["·", "∙", "*", "⋅", "✧"];
+const EMBERS: &[&str] = &["▪", "•", "·", "˙"];
+const BUBBLES: &[&str] = &["∘", "°", "o", "O", "°"];
+const HUD_BITS: &[&str] = &["▪", "▫", "▸", "·"];
+const HEX: &[&str] = &["0", "1", "7", "A", "F", "3", "E", "9", "C"];
+const FIREFLY: &[&str] = &["•", "∙", "·"];
+const STARS: &[&str] = &["·", "⋅", "∙", "✦", "*", "+"];
+
+/// The theme's colours as roles.
+#[derive(Clone, Copy)]
+struct Palette {
+    a: Color,
+    b: Color,
+    c: Color,
+    d: Color,
+    dim: Color,
+    bg: Color,
+}
+
+impl Palette {
+    fn of(theme: &Theme) -> Palette {
+        let pick = |s: Style, fallback: Color| s.fg.unwrap_or(fallback);
+        Palette {
+            a: pick(theme.keyword, theme.border),
+            b: pick(theme.rstype, theme.border),
+            c: pick(theme.string, theme.fg),
+            d: pick(theme.number, theme.fg),
+            dim: pick(theme.comment, theme.fg),
+            bg: match theme.bg {
+                Color::Rgb(..) => theme.bg,
+                _ => theme.status_bg,
+            },
+        }
+    }
+}
+
+fn rgb(c: Color) -> (f32, f32, f32) {
+    match c {
+        Color::Rgb(r, g, b) => (r as f32, g as f32, b as f32),
+        _ => (200.0, 200.0, 200.0),
+    }
+}
+
+/// Mix two colours, `t` from 0 (a) to 1 (b).
+fn mix(a: Color, b: Color, t: f32) -> Color {
+    let t = t.clamp(0.0, 1.0);
+    let (ar, ag, ab) = rgb(a);
+    let (br, bg, bb) = rgb(b);
+    Color::Rgb(
+        (ar + (br - ar) * t) as u8,
+        (ag + (bg - ag) * t) as u8,
+        (ab + (bb - ab) * t) as u8,
+    )
+}
+
+/// A stable pseudo-random 0..1 for a cell, so twinkling stars stay put.
+fn cell_hash(x: u16, y: u16, salt: u32) -> f32 {
+    let mut h = (x as u32).wrapping_mul(0x9E37_79B1) ^ (y as u32).wrapping_mul(0x85EB_CA77) ^ salt;
+    h ^= h >> 15;
+    h = h.wrapping_mul(0x2C1B_3C6D);
+    h ^= h >> 12;
+    (h & 0xFFFF) as f32 / 65535.0
+}
+
+impl Flair {
+    pub fn new(enabled: bool) -> Flair {
+        Flair { enabled, ..Default::default() }
+    }
+
+    fn rand(&self) -> f32 {
+        let mut r = self.rng.get();
+        r ^= r << 13;
+        r ^= r >> 7;
+        r ^= r << 17;
+        self.rng.set(r);
+        (r >> 40) as f32 / (1u64 << 24) as f32
+    }
+
+    fn range(&self, lo: f32, hi: f32) -> f32 {
+        lo + (hi - lo) * self.rand()
+    }
+
+    fn pick<T: Copy>(&self, items: &[T]) -> T {
+        items[(self.rand() * items.len() as f32) as usize % items.len()]
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn spawn(
+        &mut self,
+        x: f32, y: f32, vx: f32, vy: f32, gravity: f32, life: f32,
+        glyphs: &'static [&'static str], from: Color, to: Color, motion: Motion,
+    ) {
+        if self.particles.len() >= MAX_PARTICLES {
+            self.particles.remove(0);
+        }
+        let seed = self.rand() * 100.0;
+        self.particles.push(Particle {
+            x, y, vx, vy, gravity, age: 0.0, life, glyphs, from, to, motion, seed,
+        });
+    }
+
+    /// A letter of deleted text, set loose.
+    #[allow(clippy::too_many_arguments)]
+    fn ghost(&mut self, x: f32, y: f32, vx: f32, vy: f32, gravity: f32, life: f32,
+             glyph: &'static [&'static str], from: Color, to: Color) {
+        // Ghost letters show where the line was blank or ran short; they never
+        // cover the code that moved up into the deleted line's place.
+        self.spawn(x, y, vx, vy, gravity, life, glyph, from, to, Motion::Ballistic);
+    }
+
+    // ── reacting ────────────────────────────────────────────────
+
+    pub fn beat(&mut self, flavor: Flavor, theme: &Theme, beat: Beat) {
+        if !self.enabled {
+            return;
+        }
+        let p = Palette::of(theme);
+        match beat {
+            Beat::Type(x, y) => self.on_type(flavor, p, x as f32 + 1.5, y as f32, 1.0),
+            Beat::Newline(x, y) => {
+                for i in 0..3 {
+                    self.on_type(flavor, p, x as f32 + i as f32 * 2.0, y as f32, 1.3);
+                }
+            }
+            Beat::Erase(x, y) => self.on_erase(flavor, p, x as f32, y as f32),
+            Beat::Delete(x, y, lines) => self.on_delete(flavor, p, x, y, &lines),
+            Beat::Yank(a, b) => {
+                let color = match flavor { Flavor::Neon => p.b, Flavor::Abyss => p.a, _ => p.c };
+                self.glows.push(Glow { first: a, last: b, age: 0.0, life: 0.45, color });
+                let (x0, w) = (self.area.x + self.gutter, self.area.width.saturating_sub(self.gutter));
+                for _ in 0..(6 + (b - a) as usize * 2).min(30) {
+                    let x = x0 as f32 + self.rand() * w as f32;
+                    let y = self.range(a as f32, b as f32 + 0.99);
+                    let glyphs = match flavor {
+                        Flavor::Arcane => MOTES, Flavor::Abyss => BUBBLES, Flavor::Eclipse => STARDUST,
+                        Flavor::Stark => HUD_BITS, Flavor::Neon => SPARKS,
+                    };
+                    self.spawn(x, y, 0.0, -self.range(2.0, 5.0), 0.0, 0.7, glyphs, color, p.bg, Motion::Sway);
+                }
+            }
+            Beat::Paste(a, b) => {
+                self.glows.push(Glow { first: a, last: b, age: 0.0, life: 0.6, color: p.a });
+            }
+            Beat::Save => self.on_save(flavor, p),
+            Beat::Undo => {
+                let glyph = match flavor {
+                    Flavor::Neon => "▔", Flavor::Arcane => "∽", Flavor::Eclipse => "─",
+                    Flavor::Abyss => "≈", Flavor::Stark => "▁",
+                };
+                self.sweeps.push(Sweep { age: 0.0, life: 0.35, color: p.b, up: true, glyph });
+            }
+            Beat::Insert(x, y) => {
+                let row = y;
+                self.glows.push(Glow { first: row, last: row, age: 0.0, life: 0.35, color: p.a });
+                for _ in 0..8 {
+                    self.on_type(flavor, p, x as f32, y as f32, 0.8);
+                }
+            }
+            Beat::Jump(from, to) => self.on_jump(flavor, p, from, to),
+        }
+    }
+
+    fn on_type(&mut self, flavor: Flavor, p: Palette, x: f32, y: f32, power: f32) {
+        let n = (2.0 * power).ceil() as usize + (self.rand() * 2.0) as usize;
+        for _ in 0..n {
+            match flavor {
+                Flavor::Neon => {
+                    let dir = if self.rand() < 0.5 { -1.0 } else { 1.0 };
+                    let col = if self.rand() < 0.5 { p.a } else { p.b };
+                    let vx = dir * self.range(8.0, 22.0) * power;
+                    let vy = -self.range(2.0, 9.0);
+                    self.spawn(x, y, vx, vy, 30.0, self.range(0.25, 0.5), SPARKS, col, p.bg, Motion::Ballistic);
+                }
+                Flavor::Arcane => {
+                    let vx = self.range(-3.0, 3.0);
+                    let vy = -self.range(3.0, 7.0) * power;
+                    let col = if self.rand() < 0.6 { p.a } else { p.c };
+                    self.spawn(x, y, vx, vy, 0.0, self.range(0.7, 1.3), MOTES, col, p.bg, Motion::Sway);
+                }
+                Flavor::Eclipse => {
+                    let ang = self.range(0.0, std::f32::consts::TAU);
+                    let sp = self.range(4.0, 12.0) * power;
+                    let col = if self.rand() < 0.7 { p.a } else { p.d };
+                    self.spawn(x, y, ang.cos() * sp * 2.0, ang.sin() * sp, 8.0, self.range(0.4, 0.8), STARDUST, col, p.bg, Motion::Ballistic);
+                }
+                Flavor::Abyss => {
+                    let col = if self.rand() < 0.6 { p.a } else { p.b };
+                    let vy = -self.range(3.0, 6.0) * power;
+                    self.spawn(x + self.range(-1.0, 1.0), y, 0.0, vy, 0.0, self.range(0.8, 1.5), BUBBLES, col, p.bg, Motion::Sway);
+                }
+                Flavor::Stark => {
+                    let vx = self.range(6.0, 16.0) * power;
+                    let col = if self.rand() < 0.5 { p.a } else { p.d };
+                    self.spawn(x, y, vx, self.range(-1.5, 1.5), 0.0, self.range(0.2, 0.4), HUD_BITS, col, p.bg, Motion::Ballistic);
+                }
+            }
+        }
+    }
+
+    fn on_erase(&mut self, flavor: Flavor, p: Palette, x: f32, y: f32) {
+        let (glyphs, col, g) = match flavor {
+            Flavor::Neon => (NEON_BITS, p.a, 0.0),
+            Flavor::Arcane => (RUNES, p.a, -6.0),
+            Flavor::Eclipse => (EMBERS, p.d, 18.0),
+            Flavor::Abyss => (BUBBLES, p.a, -4.0),
+            Flavor::Stark => (HEX, p.b, 14.0),
+        };
+        for _ in 0..2 {
+            let vx = self.range(-6.0, 6.0);
+            self.spawn(x + 1.0, y, vx, self.range(-3.0, 1.0), g, self.range(0.3, 0.6), glyphs, col, p.bg, Motion::Ballistic);
+        }
+    }
+
+    fn on_delete(&mut self, flavor: Flavor, p: Palette, x: u16, y: u16, lines: &[String]) {
+        let bottom = self.area.y + self.area.height;
+        for (dy, line) in lines.iter().take(6).enumerate() {
+            let row = y + dy as u16;
+            if row >= bottom {
+                break;
+            }
+            for (i, ch) in line.chars().take(160).enumerate() {
+                if ch.is_whitespace() {
+                    continue;
+                }
+                let cx = x as f32 + i as f32;
+                if cx >= (self.area.x + self.area.width) as f32 {
+                    break;
+                }
+                // Keep the letters themselves for the first part of the fall.
+                let glyph: &'static [&'static str] = leak_char(ch);
+                match flavor {
+                    Flavor::Neon => {
+                        let jitter = self.range(-3.0, 3.0);
+                        self.ghost(cx + jitter, row as f32, self.range(-20.0, 20.0), 0.0, 0.0,
+                                   self.range(0.15, 0.45), glyph, p.b, p.a);
+                        if self.rand() < 0.5 {
+                            self.spawn(cx, row as f32, self.range(-12.0, 12.0), 0.0, 0.0,
+                                       self.range(0.2, 0.5), NEON_BITS, p.a, p.bg, Motion::Ballistic);
+                        }
+                    }
+                    Flavor::Arcane => {
+                        self.ghost(cx, row as f32, 0.0, -self.range(1.0, 3.0), 0.0,
+                                   self.range(0.15, 0.35), glyph, p.c, p.a);
+                        self.spawn(cx, row as f32, self.range(-2.0, 2.0), -self.range(3.0, 7.0), 0.0,
+                                   self.range(0.8, 1.6), RUNES, p.a, p.bg, Motion::Sway);
+                    }
+                    Flavor::Eclipse => {
+                        self.ghost(cx, row as f32, 0.0, 0.0, 0.0, self.range(0.1, 0.3), glyph, p.d, p.a);
+                        self.spawn(cx, row as f32, self.range(-3.0, 3.0), -self.range(0.0, 4.0), 20.0,
+                                   self.range(0.5, 1.1), EMBERS, p.d, p.bg, Motion::Ballistic);
+                    }
+                    Flavor::Abyss => {
+                        self.ghost(cx, row as f32, self.range(-0.5, 0.5), self.range(2.0, 5.0), 3.0,
+                                   self.range(0.5, 0.9), glyph, p.dim, p.bg);
+                        if self.rand() < 0.4 {
+                            self.spawn(cx, row as f32, 0.0, -self.range(3.0, 6.0), 0.0,
+                                       self.range(0.8, 1.4), BUBBLES, p.a, p.bg, Motion::Sway);
+                        }
+                    }
+                    Flavor::Stark => {
+                        self.ghost(cx, row as f32, 0.0, 0.0, 0.0, self.range(0.05, 0.2), glyph, p.a, p.b);
+                        self.spawn(cx, row as f32, 0.0, self.range(2.0, 6.0), 25.0,
+                                   self.range(0.4, 0.8), HEX, p.b, p.bg, Motion::Ballistic);
+                    }
+                }
+            }
+        }
+        if flavor == Flavor::Neon {
+            self.glitch = Some((y, 0.18, true));
+        }
+    }
+
+    fn on_save(&mut self, flavor: Flavor, p: Palette) {
+        let cx = (self.area.x + self.area.width / 2) as f32;
+        let cy = (self.area.y + self.area.height / 2) as f32;
+        let reach = self.area.width.max(self.area.height * 2) as f32 * 0.6;
+        match flavor {
+            Flavor::Neon => {
+                self.sweeps.push(Sweep { age: 0.0, life: 0.6, color: p.b, up: false, glyph: "━" });
+                self.sweeps.push(Sweep { age: -0.08, life: 0.6, color: p.a, up: false, glyph: "─" });
+            }
+            Flavor::Stark => {
+                self.sweeps.push(Sweep { age: 0.0, life: 0.7, color: p.a, up: false, glyph: "▔" });
+                self.rings.push(Ring { x: cx, y: cy, age: 0.0, life: 0.6, reach: reach * 0.5, glyph: "◦", color: p.d, runes: false });
+            }
+            Flavor::Arcane => {
+                self.rings.push(Ring { x: cx, y: cy, age: 0.0, life: 0.9, reach, glyph: "∘", color: p.a, runes: true });
+                self.rings.push(Ring { x: cx, y: cy, age: -0.15, life: 0.9, reach: reach * 0.7, glyph: "·", color: p.c, runes: false });
+            }
+            Flavor::Eclipse => {
+                // The diamond ring: a flash at the top of the corona, then the
+                // corona itself spreading out.
+                self.rings.push(Ring { x: cx, y: cy, age: 0.0, life: 0.8, reach, glyph: "·", color: p.a, runes: false });
+                self.rings.push(Ring { x: cx, y: cy, age: -0.1, life: 0.8, reach: reach * 0.8, glyph: "∙", color: p.d, runes: false });
+                for _ in 0..24 {
+                    let ang = self.range(0.0, std::f32::consts::TAU);
+                    let sp = self.range(10.0, 25.0);
+                    self.spawn(cx, cy, ang.cos() * sp * 2.0, ang.sin() * sp, 0.0, 0.9, STARDUST, p.a, p.bg, Motion::Ballistic);
+                }
+            }
+            Flavor::Abyss => {
+                for k in 0..3 {
+                    self.rings.push(Ring { x: cx, y: cy, age: -0.18 * k as f32, life: 1.1, reach, glyph: "·", color: p.a, runes: false });
+                }
+            }
+        }
+    }
+
+    fn on_jump(&mut self, flavor: Flavor, p: Palette, from: (u16, u16), to: (u16, u16)) {
+        let (fx, fy) = (from.0 as f32, from.1 as f32);
+        let (tx, ty) = (to.0 as f32, to.1 as f32);
+        let steps = ((ty - fy).abs().max((tx - fx).abs() / 2.0)) as usize;
+        let glyphs = match flavor {
+            Flavor::Neon => SPARKS, Flavor::Arcane => MOTES, Flavor::Eclipse => STARDUST,
+            Flavor::Abyss => BUBBLES, Flavor::Stark => HUD_BITS,
+        };
+        for i in 0..steps.min(40) {
+            let t = i as f32 / steps.max(1) as f32;
+            let x = fx + (tx - fx) * t;
+            let y = fy + (ty - fy) * t;
+            // A comet: the tail (start) fades first.
+            let life = 0.2 + 0.4 * t;
+            self.spawn(x, y, 0.0, 0.0, 0.0, life, glyphs, p.a, p.bg, Motion::Ballistic);
+        }
+    }
+
+    // ── time ────────────────────────────────────────────────────
+
+    fn step(&mut self, flavor: Option<Flavor>, p: Option<Palette>) {
+        let now = Instant::now();
+        let dt = self.last.map_or(0.016, |t| now.duration_since(t).as_secs_f32()).min(0.1);
+        self.last = Some(now);
+        self.clock += dt;
+
+        for q in &mut self.particles {
+            q.age += dt;
+            match q.motion {
+                Motion::Ballistic => {
+                    q.vy += q.gravity * dt;
+                }
+                Motion::Sway => {
+                    q.vx = (q.age * 5.0 + q.seed).sin() * 2.5;
+                }
+                Motion::Wander => {
+                    q.vx = (q.age * 0.9 + q.seed).sin() * 3.0;
+                    q.vy = (q.age * 0.7 + q.seed * 1.7).cos() * 1.2;
+                }
+            }
+            q.x += q.vx * dt;
+            q.y += q.vy * dt;
+        }
+        self.particles.retain(|q| q.age < q.life);
+        for r in &mut self.rings { r.age += dt; }
+        self.rings.retain(|r| r.age < r.life);
+        for s in &mut self.sweeps { s.age += dt; }
+        self.sweeps.retain(|s| s.age < s.life);
+        for g in &mut self.glows { g.age += dt; }
+        self.glows.retain(|g| g.age < g.life);
+        if let Some((row, left, tear)) = self.glitch {
+            self.glitch = (left - dt > 0.0).then_some((row, left - dt, tear));
+        }
+        let right = (self.area.x + self.area.width) as f32;
+        for f in &mut self.fish { f.x += f.speed * dt; }
+        self.fish.retain(|f| f.x > -6.0 && f.x < right + 6.0);
+
+        let (Some(flavor), Some(p)) = (flavor, p) else { return };
+        self.ambient(flavor, p, dt);
+    }
+
+    /// Spawn the background life.
+    fn ambient(&mut self, flavor: Flavor, p: Palette, dt: f32) {
+        let a = self.area;
+        if a.width < 10 || a.height < 4 {
+            return;
+        }
+        let x0 = (a.x + self.gutter) as f32;
+        let w = a.width.saturating_sub(self.gutter) as f32;
+        let y0 = a.y as f32;
+        let h = a.height as f32;
+        // Busier screens get more: about one thing per 220 cells, capped.
+        let budget = ((w * h) / 220.0).clamp(4.0, 40.0) as usize;
+        let ambient_now = self.particles.iter().filter(|q| q.motion == Motion::Wander || q.life > 3.0).count();
+        self.ambient_due -= dt;
+        if self.ambient_due <= 0.0 && ambient_now < budget {
+            self.ambient_due = self.range(0.15, 0.5);
+            match flavor {
+                Flavor::Arcane => {
+                    let (x, y) = (x0 + self.rand() * w, y0 + self.rand() * h);
+                    let col = if self.rand() < 0.5 { p.a } else { p.c };
+                    self.spawn(x, y, 0.0, 0.0, 0.0, self.range(4.0, 8.0), FIREFLY, col, p.bg, Motion::Wander);
+                }
+                Flavor::Abyss => {
+                    let x = x0 + self.rand() * w;
+                    let col = if self.rand() < 0.7 { p.a } else { p.b };
+                    self.spawn(x, y0 + h, 0.0, -self.range(1.5, 3.5), 0.0, h / 1.5 + 2.0, BUBBLES, col, p.bg, Motion::Sway);
+                }
+                Flavor::Neon => {
+                    // Rain of light down the empty right side.
+                    let x = x0 + self.rand() * w;
+                    let col = if self.rand() < 0.5 { p.a } else { p.b };
+                    self.spawn(x, y0, 0.0, self.range(8.0, 16.0), 0.0, h / 8.0 + 1.0, &["╎", "¦", "│"], col, p.bg, Motion::Ballistic);
+                    if let Some(q) = self.particles.last_mut() { q.life = h / q.vy + 0.5; }
+                }
+                Flavor::Eclipse | Flavor::Stark => {}
+            }
+        }
+        // Rarer events: shooting stars, fish, glitch bars, scan lines.
+        self.shooting_due -= dt;
+        if self.shooting_due <= 0.0 {
+            self.shooting_due = self.range(3.0, 8.0);
+            match flavor {
+                Flavor::Eclipse => {
+                    let (x, y) = (x0 + self.rand() * w * 0.6, y0 + self.rand() * h * 0.5);
+                    for i in 0..6 {
+                        self.spawn(x - i as f32 * 1.6, y - i as f32 * 0.4, 34.0, 8.0, 0.0, 0.5 - i as f32 * 0.05,
+                                   if i == 0 { &["✦"] } else { &["·"] }, p.a, p.bg, Motion::Ballistic);
+                    }
+                }
+                Flavor::Abyss => {
+                    let left = self.rand() < 0.5;
+                    let row = (y0 + self.rand() * h) as u16;
+                    let (body, speed, x) = if left {
+                        (self.pick(&["><>", "><(((°>", "><°>"]), self.range(6.0, 14.0), x0 - 6.0)
+                    } else {
+                        (self.pick(&["<><", "<°)))><", "<°><"]), -self.range(6.0, 14.0), x0 + w + 2.0)
+                    };
+                    let color = if self.rand() < 0.5 { p.a } else { p.d };
+                    self.fish.push(Fish { x, y: row, speed, body, color });
+                }
+                Flavor::Neon => {
+                    self.glitch = Some(((y0 + self.rand() * h) as u16, 0.2, false));
+                }
+                Flavor::Stark => {
+                    self.sweeps.push(Sweep { age: 0.0, life: 1.6, color: mix(p.a, p.bg, 0.55), up: false, glyph: "┄" });
+                }
+                Flavor::Arcane => {
+                    // A spark of spellwork off in the margin.
+                    let (x, y) = (x0 + w * self.range(0.5, 0.95), y0 + self.rand() * h);
+                    for _ in 0..6 {
+                        let ang = self.range(0.0, std::f32::consts::TAU);
+                        self.spawn(x, y, ang.cos() * 6.0, ang.sin() * 3.0, 0.0, 0.8, MOTES, p.c, p.bg, Motion::Ballistic);
+                    }
+                }
+            }
+        }
+    }
+
+    // ── drawing ─────────────────────────────────────────────────
+
+    pub fn draw(&mut self, buf: &mut Buffer, flavor: Option<Flavor>, theme: &Theme, cursor: Option<(u16, u16)>) {
+        if flavor != self.shown {
+            // New theme, new stage: the old one's bubbles don't drift into it.
+            self.shown = flavor;
+            self.particles.clear();
+            self.rings.clear();
+            self.sweeps.clear();
+            self.glows.clear();
+            self.fish.clear();
+            self.glitch = None;
+        }
+        let p = flavor.map(|_| Palette::of(theme));
+        self.step(flavor.filter(|_| self.enabled), p);
+        let (Some(flavor), Some(p)) = (flavor, p) else { return };
+        if !self.enabled {
+            return;
+        }
+        let a = self.area;
+        let text_x = a.x + self.gutter;
+        let inside = |x: i32, y: i32| {
+            x >= text_x as i32 && y >= a.y as i32 && x < (a.x + a.width) as i32 && y < (a.y + a.height) as i32
+        };
+        // Where each row's text ends: effects keep to the right of it, so a
+        // space between two words is never mistaken for room.
+        let ends: Vec<u16> = (a.y..a.y + a.height)
+            .map(|y| {
+                (text_x..a.x + a.width)
+                    .rev()
+                    .find(|&x| buf.cell((x, y)).is_some_and(|c| c.symbol() != " " && c.symbol() != "~"))
+                    .map_or(text_x, |x| x + 2)
+            })
+            .collect();
+        let blank = |buf: &Buffer, x: u16, y: u16| {
+            let past_text = ends.get((y - a.y) as usize).is_none_or(|&end| x >= end);
+            past_text && buf.cell((x, y)).is_some_and(|c| c.symbol() == " " || c.symbol() == "~")
+        };
+        let put = |buf: &mut Buffer, x: u16, y: u16, glyph: &str, color: Color, over: bool| {
+            if Some((x, y)) == cursor {
+                return;
+            }
+            if !over && !blank(buf, x, y) {
+                return;
+            }
+            if let Some(cell) = buf.cell_mut((x, y)) {
+                cell.set_symbol(glyph);
+                cell.set_fg(color);
+            }
+        };
+
+        // The horizon below the file.
+        self.horizon(buf, flavor, p);
+
+        // Still life: Eclipse's stars, Stark's grid dots.
+        if matches!(flavor, Flavor::Eclipse | Flavor::Stark) {
+            for y in a.y..a.y + a.height {
+                for x in text_x..a.x + a.width {
+                    let h = cell_hash(x, y, 7);
+                    let density = if flavor == Flavor::Eclipse { 0.012 } else { 0.0 };
+                    if flavor == Flavor::Stark {
+                        // A faint HUD lattice every few cells in the margin.
+                        if (x - text_x) % 12 == 11 && (y - a.y) % 4 == 3 && blank(buf, x, y) {
+                            put(buf, x, y, "+", mix(p.bg, p.a, 0.22), false);
+                        }
+                        continue;
+                    }
+                    if h < density {
+                        let tw = ((self.clock * (1.0 + h * 90.0) + h * 300.0).sin() * 0.5 + 0.5).powf(3.0);
+                        let glyph = STARS[(cell_hash(x, y, 9) * STARS.len() as f32) as usize % STARS.len()];
+                        let col = mix(p.bg, if h < 0.004 { p.a } else { p.c }, 0.25 + 0.75 * tw);
+                        put(buf, x, y, glyph, col, false);
+                    }
+                }
+            }
+        }
+
+        // Glows (tint the text of some rows).
+        for g in &self.glows {
+            let t = 1.0 - g.age / g.life;
+            for y in g.first..=g.last {
+                for x in text_x..a.x + a.width {
+                    if !inside(x as i32, y as i32) { continue }
+                    if let Some(cell) = buf.cell_mut((x, y)) {
+                        let bg = match cell.bg { Color::Rgb(..) => cell.bg, _ => p.bg };
+                        cell.set_bg(mix(bg, g.color, 0.28 * t));
+                    }
+                }
+            }
+        }
+
+        // Neon's glitch bar: a row torn sideways in colour.
+        if let Some((row, left, false)) = self.glitch {
+            // An ambient glitch: a bar of static across the row's blanks.
+            if inside(text_x as i32, row as i32) {
+                for x in text_x..a.x + a.width {
+                    let h = cell_hash(x, row, (left * 60.0) as u32);
+                    if h < 0.6 {
+                        let glyph = NEON_BITS[(h * 10.0) as usize % NEON_BITS.len()];
+                        put(buf, x, row, glyph, if h < 0.3 { p.a } else { p.b }, false);
+                    }
+                }
+            }
+        }
+        if let Some((row, left, true)) = self.glitch {
+            // Right after a delete: the row flickers between the two neons,
+            // static crackling past its end. The letters stay put.
+            if inside(text_x as i32, row as i32) {
+                let flip = (left * 40.0) as u32;
+                for x in text_x..a.x + a.width {
+                    if blank(buf, x, row) {
+                        let h = cell_hash(x, row, flip);
+                        if h < 0.5 {
+                            put(buf, x, row, NEON_BITS[(h * 10.0) as usize % NEON_BITS.len()], if h < 0.25 { p.a } else { p.b }, false);
+                        }
+                    } else if let Some(cell) = buf.cell_mut((x, row)) {
+                        cell.set_fg(if (x as u32 + flip) % 5 < 2 { p.a } else { p.b });
+                    }
+                }
+            }
+        }
+
+        // Fish.
+        for f in &self.fish {
+            for (i, ch) in f.body.chars().enumerate() {
+                let x = f.x as i32 + i as i32;
+                if inside(x, f.y as i32) {
+                    let mut tmp = [0u8; 4];
+                    put(buf, x as u16, f.y, ch.encode_utf8(&mut tmp), f.color, false);
+                }
+            }
+        }
+
+        // Sweeps.
+        for s in &self.sweeps {
+            if s.age < 0.0 { continue }
+            let t = s.age / s.life;
+            let row = if s.up { 1.0 - t } else { t };
+            let y = a.y + (row * (a.height.saturating_sub(1)) as f32) as u16;
+            for x in text_x..a.x + a.width {
+                if blank(buf, x, y) {
+                    put(buf, x, y, s.glyph, mix(s.color, p.bg, t * 0.6), false);
+                } else if let Some(cell) = buf.cell_mut((x, y)) {
+                    // Text under the beam lights up.
+                    cell.set_fg(mix(s.color, Color::Rgb(255, 255, 255), 0.3));
+                }
+            }
+        }
+
+        // Rings.
+        for r in &self.rings {
+            if r.age < 0.0 { continue }
+            let t = r.age / r.life;
+            let radius = r.reach * (1.0 - (1.0 - t).powi(3));
+            let n = (radius * 7.0).max(12.0) as usize;
+            let col = mix(r.color, p.bg, t.powf(1.5));
+            for i in 0..n {
+                let ang = i as f32 / n as f32 * std::f32::consts::TAU + self.clock * 0.6;
+                let x = (r.x + ang.cos() * radius * 2.0) as i32;
+                let y = (r.y + ang.sin() * radius) as i32;
+                if inside(x, y) {
+                    let glyph = if r.runes { RUNES[i % RUNES.len()] } else { r.glyph };
+                    put(buf, x as u16, y as u16, glyph, col, false);
+                }
+            }
+        }
+
+        // Particles.
+        for q in &self.particles {
+            let (x, y) = (q.x.round() as i32, q.y.round() as i32);
+            if !inside(x, y) { continue }
+            let t = q.age / q.life;
+            // Step through the glyph set as it ages (a ghost letter has one).
+            let glyph = q.glyphs[((t * q.glyphs.len() as f32) as usize).min(q.glyphs.len() - 1)];
+            let col = if q.motion == Motion::Wander {
+                // Fireflies pulse.
+                let pulse = ((q.age * 3.0 + q.seed).sin() * 0.5 + 0.5) * (1.0 - (2.0 * t - 1.0).powi(4));
+                mix(p.bg, q.from, pulse)
+            } else {
+                mix(q.from, q.to, t.powf(1.4))
+            };
+            put(buf, x as u16, y as u16, glyph, col, false);
+        }
+    }
+
+    /// Scenery for the empty rows after the end of the file.
+    fn horizon(&self, buf: &mut Buffer, flavor: Flavor, p: Palette) {
+        let a = self.area;
+        let top = self.eof_row.max(a.y);
+        let bottom = a.y + a.height;
+        if top >= bottom || bottom - top < 6 || a.width < 30 {
+            return;
+        }
+        let x0 = a.x + self.gutter + 1;
+        let w = (a.x + a.width).saturating_sub(x0);
+        let h = bottom - top;
+        let cx = x0 as f32 + w as f32 / 2.0;
+        let set = |buf: &mut Buffer, x: i32, y: i32, glyph: &str, color: Color| {
+            if x < x0 as i32 || y < top as i32 || x >= (a.x + a.width) as i32 || y >= bottom as i32 {
+                return;
+            }
+            if let Some(cell) = buf.cell_mut((x as u16, y as u16)) {
+                if cell.symbol() == " " || cell.symbol() == "~" {
+                    cell.set_symbol(glyph);
+                    cell.set_fg(color);
+                }
+            }
+        };
+        // The scenery replaces vim's `~` filler.
+        for y in top..bottom {
+            for x in a.x + self.gutter..a.x + a.width {
+                if let Some(cell) = buf.cell_mut((x, y)) {
+                    if cell.symbol() == "~" {
+                        cell.set_symbol(" ");
+                    }
+                }
+            }
+        }
+        let t = self.clock;
+        match flavor {
+            Flavor::Neon => {
+                // A synthwave sunset: a striped sun on the horizon, a grid
+                // rushing towards you.
+                let horizon = top + h / 2;
+                let r = (h as f32 / 2.2).min(w as f32 / 6.0);
+                for y in top..horizon {
+                    let dy = (horizon - y) as f32 - 0.5;
+                    if dy > r { continue }
+                    // Stripes cut through the lower half, thickening downwards.
+                    let stripe = dy < r * 0.55 && ((dy * 1.3 + t * 0.8) % 2.0) < 0.55 + (1.0 - dy / r) * 0.6;
+                    if stripe { continue }
+                    let half = ((r * r - dy * dy).max(0.0)).sqrt() * 2.0;
+                    let col = mix(p.d, p.a, 1.0 - dy / r);
+                    for x in (cx - half) as i32..=(cx + half) as i32 {
+                        set(buf, x, y as i32, "█", col);
+                    }
+                }
+                for x in x0..x0 + w {
+                    set(buf, x as i32, horizon as i32, "━", p.b);
+                }
+                let depth = bottom - horizon - 1;
+                // Horizontal lines rush towards you, bunching at the horizon.
+                let phase = (t * 0.6) % 1.0;
+                for k in 0..6 {
+                    let z = ((k as f32 + phase) / 6.0).powi(2);
+                    let y = horizon + 1 + (z * depth as f32) as u16;
+                    let col = mix(p.bg, p.a, 0.3 + 0.7 * z);
+                    for x in x0..x0 + w {
+                        set(buf, x as i32, y as i32, "─", col);
+                    }
+                }
+                for i in 1..=depth {
+                    let y = horizon + i;
+                    let z = i as f32 / depth as f32;
+                    let col = mix(p.bg, p.a, 0.35 + 0.65 * z);
+                    // Vertical lines fan out from the vanishing point.
+                    for k in -9i32..=9 {
+                        let spread = k as f32 * (2.0 + z * 9.0);
+                        let x = (cx + spread) as i32;
+                        set(buf, x, y as i32, if k < 0 { "╱" } else if k > 0 { "╲" } else { "│" }, col);
+                    }
+                }
+            }
+            Flavor::Arcane => {
+                // A magic circle turning slowly on its side.
+                let cy = top as f32 + h as f32 / 2.0;
+                let r = (h as f32 / 2.0 - 0.5).min(w as f32 / 4.5);
+                for (k, (ring, glyphs, speed, col)) in [
+                    (1.0, RUNES, 0.15, p.a),
+                    (0.72, &["·", "∘"][..], -0.25, p.c),
+                    (0.45, RUNES, 0.35, mix(p.a, p.c, 0.5)),
+                ].iter().enumerate() {
+                    let rr = r * ring;
+                    let n = (rr * 6.0).max(8.0) as usize;
+                    for i in 0..n {
+                        let ang = i as f32 / n as f32 * std::f32::consts::TAU + t * speed;
+                        let x = (cx + ang.cos() * rr * 2.2) as i32;
+                        let y = (cy + ang.sin() * rr) as i32;
+                        let glow = 0.55 + 0.45 * ((t * 2.0 + i as f32 * 0.4 + k as f32).sin() * 0.5 + 0.5);
+                        set(buf, x, y, glyphs[(i + k) % glyphs.len()], mix(p.bg, *col, glow));
+                    }
+                }
+                // A star joining the outer ring.
+                for i in 0..5 {
+                    let a1 = i as f32 / 5.0 * std::f32::consts::TAU - t * 0.1;
+                    let a2 = (i + 2) as f32 / 5.0 * std::f32::consts::TAU - t * 0.1;
+                    let (x1, y1) = (cx + a1.cos() * r * 2.2, cy + a1.sin() * r);
+                    let (x2, y2) = (cx + a2.cos() * r * 2.2, cy + a2.sin() * r);
+                    let steps = ((x2 - x1).abs().max((y2 - y1).abs() * 2.0)) as usize;
+                    for s in 0..steps {
+                        let f = s as f32 / steps.max(1) as f32;
+                        set(buf, (x1 + (x2 - x1) * f) as i32, (y1 + (y2 - y1) * f) as i32, "·", mix(p.bg, p.a, 0.5));
+                    }
+                }
+            }
+            Flavor::Eclipse => {
+                // The eclipse: a black disc, the gold ring, the corona's
+                // streamers breathing, a diamond flaring now and then.
+                let cy = top as f32 + h as f32 / 2.0;
+                let r = (h as f32 / 2.0 - 1.5).min(w as f32 / 6.0).max(2.0);
+                for i in 0..(r * 12.0) as usize {
+                    let ang = i as f32 / (r * 12.0) * std::f32::consts::TAU;
+                    let x = (cx + ang.cos() * r * 2.0) as i32;
+                    let y = (cy + ang.sin() * r) as i32;
+                    set(buf, x, y, "●", p.a);
+                }
+                for i in 0..48 {
+                    let ang = i as f32 / 48.0 * std::f32::consts::TAU;
+                    let len = 1.0 + cell_hash(i, 3, 1) * 2.5 * (0.6 + 0.4 * (t * 0.8 + i as f32).sin());
+                    let mut d = r + 0.8;
+                    while d < r + len {
+                        let x = (cx + ang.cos() * d * 2.0) as i32;
+                        let y = (cy + ang.sin() * d) as i32;
+                        let fade = 1.0 - (d - r) / (len + 0.5);
+                        set(buf, x, y, if d < r + 1.4 { "∙" } else { "·" }, mix(p.bg, p.c, fade));
+                        d += 0.5;
+                    }
+                }
+                let flare = (t * 0.5).sin();
+                if flare > 0.85 {
+                    let ang = -0.8f32;
+                    set(buf, (cx + ang.cos() * r * 2.0) as i32, (cy + ang.sin() * r) as i32, "✦", Color::Rgb(255, 255, 255));
+                }
+            }
+            Flavor::Abyss => {
+                // The seabed: sand, kelp swaying, a lantern fish's glow.
+                for x in x0..x0 + w {
+                    let sand = if cell_hash(x, 0, 3) < 0.3 { "∴" } else { "~" };
+                    set(buf, x as i32, (bottom - 1) as i32, sand, mix(p.bg, p.dim, 0.9));
+                }
+                let mut k = 0u16;
+                while k < w {
+                    let x = x0 + k;
+                    let height = 2 + (cell_hash(x, 1, 5) * (h as f32 * 0.7)) as u16;
+                    for j in 1..height.min(h) {
+                        let sway = ((t * 1.1 + x as f32 * 0.3 + j as f32 * 0.5).sin() * (j as f32 * 0.25)) as i32;
+                        let glyph = if (j + (t * 2.0) as u16) % 2 == 0 { "(" } else { ")" };
+                        set(buf, x as i32 + sway, (bottom - 1 - j) as i32, glyph, mix(p.bg, p.c, 0.35 + 0.4 * j as f32 / height as f32));
+                    }
+                    k += 5 + (cell_hash(x, 2, 6) * 9.0) as u16;
+                }
+            }
+            Flavor::Stark => {
+                // An arc reactor: rings and a turning triangle.
+                let cy = top as f32 + h as f32 / 2.0;
+                let r = (h as f32 / 2.0 - 0.5).min(w as f32 / 5.0);
+                for (ring, col, glyph) in [(1.0, p.a, "◦"), (0.68, p.b, "·"), (0.3, p.d, "●")] {
+                    let rr = r * ring;
+                    let n = (rr * 7.0).max(8.0) as usize;
+                    for i in 0..n {
+                        let ang = i as f32 / n as f32 * std::f32::consts::TAU;
+                        let pulse = 0.5 + 0.5 * ((t * 3.0 - i as f32 * 0.3).sin());
+                        set(buf, (cx + ang.cos() * rr * 2.0) as i32, (cy + ang.sin() * rr) as i32, glyph, mix(p.bg, col, 0.4 + 0.6 * pulse));
+                    }
+                }
+                for i in 0..3 {
+                    let ang = i as f32 / 3.0 * std::f32::consts::TAU + t * 0.8;
+                    for s in 0..((r * 0.68) as usize * 2) {
+                        let d = s as f32 * 0.5;
+                        set(buf, (cx + ang.cos() * d * 2.0) as i32, (cy + ang.sin() * d) as i32, "•", mix(p.bg, p.a, 0.7));
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A single character as a one-glyph set, for ghost letters.  Common ASCII
+/// comes from a static table; anything else is leaked once and cached.
+fn leak_char(ch: char) -> &'static [&'static str] {
+    use std::sync::{Mutex, OnceLock};
+    static ASCII: OnceLock<Vec<&'static [&'static str]>> = OnceLock::new();
+    let table = ASCII.get_or_init(|| {
+        (0u8..128)
+            .map(|b| {
+                let s: &'static str = Box::leak((b as char).to_string().into_boxed_str());
+                let set: &'static [&'static str] = Box::leak(vec![s].into_boxed_slice());
+                set
+            })
+            .collect()
+    });
+    if (ch as u32) < 128 {
+        return table[ch as usize];
+    }
+    static OTHER: OnceLock<Mutex<HashMap<char, &'static [&'static str]>>> = OnceLock::new();
+    let mut map = OTHER.get_or_init(|| Mutex::new(HashMap::new())).lock().unwrap();
+    *map.entry(ch).or_insert_with(|| {
+        let s: &'static str = Box::leak(ch.to_string().into_boxed_str());
+        Box::leak(vec![s].into_boxed_slice())
+    })
+}
+
+// ── hooking it into the editor ──────────────────────────────────
+
+/// What the editor looked like before a key, to tell what the key did.
+pub(super) struct Before {
+    mode: Mode,
+    lines: usize,
+    cy: usize,
+    cx: usize,
+    line: String,
+    clip: u64,
+    modified: bool,
+    undo: usize,
+    redo: usize,
+    screen: Option<(u16, u16)>,
+    written: Option<SystemTime>,
+}
+
+impl Editor {
+    fn flair_on(&self) -> Option<Flavor> {
+        if !self.animations || !self.flair.enabled {
+            return None;
+        }
+        Flavor::of(self.theme)
+    }
+
+    /// The screen cell of a buffer position, as the last frame laid it out.
+    pub(super) fn screen_cell(&self, row: usize, col: usize) -> Option<(u16, u16)> {
+        let a = self.flair.area;
+        if row < self.top || a.width == 0 {
+            return None;
+        }
+        let y = a.y + (row - self.top) as u16;
+        if y >= a.y + a.height {
+            return None;
+        }
+        let line = self.lines.get(row)?;
+        let col = line.floor_char_boundary(col.min(line.len()));
+        let left = line.floor_char_boundary(self.left.min(line.len()));
+        let x = a.x + self.flair.gutter + col_width(&line[left..col.max(left)]) as u16;
+        Some((x, y))
+    }
+
+    pub(super) fn flair_before(&self) -> Option<Before> {
+        self.flair_on()?;
+        Some(Before {
+            mode: self.mode,
+            lines: self.lines.len(),
+            cy: self.cy,
+            cx: self.cx,
+            line: self.lines.get(self.cy).cloned().unwrap_or_default(),
+            clip: self.clip_gen,
+            modified: self.modified,
+            undo: self.undo_stack.len(),
+            redo: self.redo_stack.len(),
+            screen: self.screen_cell(self.cy, self.cx),
+            written: self.last_mtime,
+        })
+    }
+
+    /// Compare against the state before a key and play whatever it did.
+    pub(super) fn flair_after(&mut self, before: Option<Before>, key: &KeyEvent) {
+        let (Some(b), Some(flavor)) = (before, self.flair_on()) else { return };
+        let theme = self.theme.theme();
+        let mut beats = Vec::new();
+        let here = self.screen_cell(self.cy, self.cx);
+        let row_of = |ed: &Editor, r: usize| ed.screen_cell(r, 0).map(|c| c.1);
+
+        // Undo / redo.
+        if (self.undo_stack.len() < b.undo && self.redo_stack.len() > b.redo)
+            || (self.redo_stack.len() < b.redo && self.undo_stack.len() > b.undo)
+        {
+            beats.push(Beat::Undo);
+        } else if b.mode == Mode::Insert && self.mode == Mode::Insert {
+            if let Some((x, y)) = here {
+                match key.code {
+                    KeyCode::Char(_) => beats.push(Beat::Type(x.saturating_sub(1), y)),
+                    KeyCode::Enter => beats.push(Beat::Newline(x, y)),
+                    KeyCode::Backspace | KeyCode::Delete => beats.push(Beat::Erase(x, y)),
+                    _ => {}
+                }
+            }
+        } else if b.mode == Mode::Normal && self.mode == Mode::Insert {
+            if let Some((x, y)) = here {
+                beats.push(Beat::Insert(x, y));
+            }
+        }
+        // Text removed by a normal-mode command (it went to the clipboard).
+        let removed_lines = self.lines.len() < b.lines;
+        let removed_chars = !removed_lines && self.lines.len() == b.lines
+            && self.lines.get(b.cy).map(String::len).unwrap_or(0) < b.line.len();
+        if b.mode == Mode::Normal && self.clip_gen != b.clip && (removed_lines || removed_chars) {
+            let text: Vec<String> = self.clipboard_text.lines().map(String::from).collect();
+            let (x, y) = if removed_lines {
+                let y = b.screen.map(|s| s.1).or_else(|| row_of(self, self.cy)).unwrap_or(0);
+                (self.flair.area.x + self.flair.gutter, y)
+            } else {
+                b.screen.or(here).unwrap_or((0, 0))
+            };
+            // A charwise delete starts at the cursor's column, a linewise one at
+            // the line's indent.
+            let lines = if removed_lines {
+                text
+            } else {
+                text.into_iter().take(1).collect()
+            };
+            beats.push(Beat::Delete(x, y, lines));
+        } else if self.clip_gen != b.clip && self.undo_stack.len() == b.undo {
+            // Yanked.
+            let n = self.clipboard_text.matches('\n').count().max(1) as u16;
+            if let Some(y) = row_of(self, self.cy) {
+                beats.push(Beat::Yank(y, y + n - 1));
+            }
+        }
+        // Lines put in from normal mode (p, P, a paste).
+        if b.mode == Mode::Normal && self.mode == Mode::Normal && self.lines.len() > b.lines && self.undo_stack.len() > b.undo {
+            let n = (self.lines.len() - b.lines) as u16;
+            if let Some(y) = row_of(self, self.cy) {
+                beats.push(Beat::Paste(y, y + n.saturating_sub(1)));
+            }
+        }
+        // Saved.
+        if self.filename.is_some() && ((b.modified && !self.modified) || self.last_mtime != b.written) {
+            beats.push(Beat::Save);
+        }
+        // A long jump.
+        if b.mode == Mode::Normal && self.mode == Mode::Normal && self.cy.abs_diff(b.cy) >= 6 && self.lines.len() == b.lines {
+            if let (Some(from), Some(to)) = (b.screen, here) {
+                beats.push(Beat::Jump(from, to));
+            } else if let Some(to) = here {
+                // The view scrolled: come in from the edge.
+                let from = if self.cy > b.cy { (to.0, self.flair.area.y) } else { (to.0, self.flair.area.y + self.flair.area.height - 1) };
+                beats.push(Beat::Jump(from, to));
+            }
+        }
+        let _ = b.cx;
+        for beat in beats {
+            self.flair.beat(flavor, &theme, beat);
+        }
+    }
+
+    /// Draw the flair over the text area (called from render).
+    pub(super) fn render_flair(&mut self, buf: &mut Buffer, area: Rect, gutter: u16, theme: &Theme) {
+        self.flair.area = area;
+        self.flair.gutter = gutter;
+        let past_end = self.lines.len().saturating_sub(self.top);
+        self.flair.eof_row = area.y.saturating_add(past_end.min(u16::MAX as usize) as u16);
+        let flavor = self.flair_on();
+        let cursor = self.cursor_screen;
+        self.flair.draw(buf, flavor, theme, cursor);
+    }
+}

@@ -75,6 +75,7 @@ mod markdown;
 mod sysstats;
 mod vim;
 mod git;
+mod flair;
 #[cfg(test)]
 mod tests;
 
@@ -309,6 +310,11 @@ pub struct Editor {
     // ── git change marks (gutter + context bar) ──
     git: git::GitMarks,
 
+    // ── flair: the flagship themes' animations ──
+    flair: flair::Flair,
+    /// Bumped whenever the clipboard is set, so flair can tell a yank.
+    clip_gen: u64,
+
     // ── file ──
     pub filename: Option<String>,
     pub modified: bool,
@@ -499,6 +505,8 @@ impl Editor {
             music_player: MusicPlayer::new(),
             vim: vim::Vim::default(),
             git: git::GitMarks::default(),
+            flair: flair::Flair::new(cfg.flair),
+            clip_gen: 0,
             filename,
             last_mtime,
             modified: false,
@@ -614,7 +622,14 @@ impl Editor {
     // ═══════════════════════════════════════════════════════════════
 
     /// Handle a key press.  Returns `true` to keep running, `false` to quit.
-    pub fn handle_key(&mut self, mut key: KeyEvent) -> bool {
+    pub fn handle_key(&mut self, key: KeyEvent) -> bool {
+        let before = self.flair_before();
+        let go_on = self.dispatch_key(key);
+        self.flair_after(before, &key);
+        go_on
+    }
+
+    fn dispatch_key(&mut self, mut key: KeyEvent) -> bool {
         // If the shell overlay is active, forward every key to the
         // shell (including Ctrl+J, Ctrl+C, etc.).  The only way out
         // is to type `exit` in the shell.
@@ -1317,6 +1332,7 @@ impl Editor {
     /// Store text in the internal clipboard and push it to the system
     /// clipboard via OSC 52 (kitty, wezterm, foot, iTerm2, …).
     fn set_clipboard(&mut self, text: String) {
+        self.clip_gen += 1;
         self.clipboard_text = text;
         osc52_copy(&self.clipboard_text);
     }

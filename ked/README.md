@@ -157,6 +157,22 @@ all in the alternate screen.
   with fx off, a gentle shimmer like the active tab
 - **Animations** — shimmering tab pills, rainbow status‑bar dashes,
   scrolling overlay titles, an animated splash logo, a music spinner
+- **Flair** — the flagship themes come alive.  Each has ambient life in
+  the empty space around the code, scenery below the end of the file when
+  there's room, and an answer to everything you do:
+
+  | | ambient | below the file | typing | deleting | saving |
+  |---|---|---|---|---|---|
+  | **neon** | light rain, static bars | synthwave sun over a rushing grid | magenta/cyan sparks | the row flickers, static crackles | a double scan line |
+  | **arcane** | fireflies, stray spellwork | a turning circle of runes and a star | rising motes | letters dissolve into runes | a ring of runes spreads out |
+  | **eclipse** | twinkling stars, shooting stars | the eclipse, corona breathing, a diamond flare | stardust | letters burn into falling embers | the corona flashes outward |
+  | **abyss** | rising bubbles, fish (`><>`) | the seabed with swaying kelp | bubbles | letters sink, bubbles escape | a triple sonar ping |
+  | **stark** | HUD lattice, scan lines | a turning arc reactor | HUD ticks | letters fall as hex | a scan beam and a pulse |
+
+  Yanks glow and fizz, pastes glow, undo/redo sweep, entering insert mode
+  flares, and long jumps leave a comet trail.  Effects only ever land on
+  empty cells past the end of each line, so the code stays readable.
+  `flair = false` (or `:flair`) turns it off; it also needs `animations`
 - **Transparency & opacity** — `transparent = true` lets your
   terminal background show through; `opacity` fades the UI chrome
 - **Syntax highlighting** — real tree-sitter parsing for Rust, Python,
@@ -322,6 +338,7 @@ Long input scrolls under the fixed prompt prefix.
 | `:bn`/`:bnext`, `:bp`/`:bprev` | switch buffers |
 | `:<line>` | jump to line |
 | `:theme <name>` | switch theme by name (`kshell` follows the desktop) |
+| `:flair` | flagship-theme animations on / off |
 | `:s/old/new/[gi]`, `:%s/…`, `:a,bs/…` | substitute (regex) |
 | `:sys` | system dashboard |
 | `:shell` | pop-up terminal (`$SHELL`) |

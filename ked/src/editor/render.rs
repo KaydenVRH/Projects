@@ -441,6 +441,13 @@ impl Editor {
             }
         }
 
+        // ── flair: the flagship themes' animations, over the text ──
+        if !is_splash {
+            let gutter = self.gutter_width() as u16 + 1;
+            let buf = f.buffer_mut();
+            self.render_flair(buf, editor_area, gutter, &theme);
+        }
+
         // ── 4. overlays ──────────────────────────────────────────
         // The preview pane draws under popups but over the editor.
         if let Some(pv) = preview_area {
