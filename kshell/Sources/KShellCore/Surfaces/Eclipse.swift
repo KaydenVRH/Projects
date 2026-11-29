@@ -44,19 +44,21 @@ public enum Eclipse {
         if let colour = theme.highlight?.nsColor { silver = colour }
         if let colour = theme.mid?.nsColor { corona = colour }
         coronaCache = nil
+        wideCoronaCache = nil
         return active && !was
     }
 
     // MARK: images
 
     private static var coronaCache: CGImage?
+    private static var wideCoronaCache: CGImage?
 
     /// The corona: a thin ring of white-gold light round a dark hole, its
     /// streamers fraying outward. The ring sits at `coronaRing` of the image's
     /// size, so a layer `r / coronaRing` across puts the ring at radius `r`.
     static var coronaImage: CGImage {
         if let coronaCache { return coronaCache }
-        let image = makeCorona(size: 360, gold: gold, fringe: corona)
+        let image = makeCorona(size: 360, ring: coronaRing, gold: gold, fringe: corona)
         coronaCache = image
         return image
     }
@@ -64,21 +66,35 @@ public enum Eclipse {
     /// Where the ring sits in `coronaImage`, as a fraction of its width.
     static let coronaRing: CGFloat = 0.3
 
-    private static func makeCorona(size: CGFloat, gold: NSColor, fringe: NSColor) -> CGImage {
+    /// A larger corona with shorter streamers, for the moon that covers a
+    /// whole panel as it opens and closes: its ring sits at `wideCoronaRing`.
+    static var wideCoronaImage: CGImage {
+        if let wideCoronaCache { return wideCoronaCache }
+        let image = makeCorona(size: 720, ring: wideCoronaRing, gold: gold, fringe: corona, rays: 120)
+        wideCoronaCache = image
+        return image
+    }
+
+    static let wideCoronaRing: CGFloat = 0.38
+
+    private static func makeCorona(size: CGFloat, ring fraction: CGFloat, gold: NSColor, fringe: NSColor,
+                                   rays: Int = 72) -> CGImage {
         let ctx = CGContext(
             data: nil, width: Int(size), height: Int(size), bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         )!
         let c = CGPoint(x: size / 2, y: size / 2)
-        let ring = size * coronaRing
+        let ring = size * fraction
+        // as far as a streamer can reach inside the image
+        let reach = 0.49 / fraction
 
         // streamers: thin rays of uneven length, brightest at the ring
         ctx.setLineCap(.round)
-        for index in 0..<72 {
+        for index in 0..<rays {
             // a cheap, repeatable scatter
             let hash = Double((index * 7919 + 104_729) % 1000) / 1000
-            let angle = Double(index) / 72 * 2 * .pi + hash * 0.06
-            let length = ring * CGFloat(1.12 + 0.55 * hash * hash)
+            let angle = Double(index) / Double(rays) * 2 * .pi + hash * 0.06
+            let length = ring * (1.1 + (reach - 1.1) * CGFloat(hash * hash))
             let from = CGPoint(x: c.x + cos(angle) * ring * 0.98, y: c.y + sin(angle) * ring * 0.98)
             let to = CGPoint(x: c.x + cos(angle) * length, y: c.y + sin(angle) * length)
             let colours = [fringe.withAlphaComponent(0.55).cgColor, fringe.withAlphaComponent(0).cgColor] as CFArray
@@ -212,7 +228,7 @@ final class EclipseChromeView: NSView, ThemeChrome {
         meteor.locations = [0, 0.7, 1]
         meteor.startPoint = CGPoint(x: 0, y: 0.5)
         meteor.endPoint = CGPoint(x: 1, y: 0.5)
-        meteor.bounds = CGRect(x: 0, y: 0, width: 120, height: 1.6)
+        meteor.bounds = CGRect(x: 0, y: 0, width: 170, height: 1.8)
         meteor.cornerRadius = 0.8
         meteor.opacity = 0
         layer?.addSublayer(meteor)
@@ -234,10 +250,10 @@ final class EclipseChromeView: NSView, ThemeChrome {
         // the bead of sunlight, a short bright stretch of the outline
         bead.fillColor = nil
         bead.strokeColor = NSColor(red: 1, green: 0.95, blue: 0.8, alpha: 1).cgColor
-        bead.lineWidth = 2.2
+        bead.lineWidth = 2.6
         bead.lineCap = .round
         bead.shadowColor = Eclipse.gold.cgColor
-        bead.shadowRadius = 7
+        bead.shadowRadius = 9
         bead.shadowOpacity = 1
         bead.shadowOffset = .zero
         bead.strokeStart = 0
@@ -349,13 +365,23 @@ final class EclipseChromeView: NSView, ThemeChrome {
         appear.fillMode = .backwards
         dots.add(appear, forKey: "appear")
 
-        // now and then one star catches the light
-        twinkling = Recurring(every: 5.5, after: 1.6) { [weak self] in self?.twinkle() }
+        // the corona turns, slowly, for as long as the menu is open
+        let turn = CABasicAnimation(keyPath: "transform.rotation")
+        turn.fromValue = 0
+        turn.toValue = CGFloat.pi * 2
+        turn.duration = 90
+        turn.repeatCount = .infinity
+        corona.add(turn, forKey: "turn")
 
+        // now and then one star catches the light
+        twinkling = Recurring(every: 4.5, after: 1.4) { [weak self] in self?.twinkle() }
+
+        // As it opens, sunrise: the ghosts the diamond throws, then a bead of
+        // sunlight racing round the edge. After that the sky keeps happening.
         flareGhosts()
-        beading = Recurring(every: 9, after: 2.4) { [weak self] in self?.runBead() }
-        meteors = Recurring(every: 13, after: 5.8) { [weak self] in self?.shootStar() }
-        flaring = Recurring(every: 17, after: 9.5) { [weak self] in self?.flareCorona() }
+        beading = Recurring(every: 7, after: 0.35) { [weak self] in self?.runBead() }
+        meteors = Recurring(every: 9, after: 3.6) { [weak self] in self?.shootStar() }
+        flaring = Recurring(every: 12, after: 6.2) { [weak self] in self?.flareCorona() }
     }
 
     func powerOff() {
@@ -369,7 +395,7 @@ final class EclipseChromeView: NSView, ThemeChrome {
     private func flareGhosts() {
         let now = CACurrentMediaTime()
         let centre = CGPoint(x: size.width / 2, y: size.height / 2)
-        let drift = CGPoint(x: (centre.x - corner.x) * 0.06, y: (centre.y - corner.y) * 0.06)
+        let drift = CGPoint(x: (centre.x - corner.x) * 0.12, y: (centre.y - corner.y) * 0.12)
         for (index, ghost) in ghosts.enumerated() {
             let show = CAKeyframeAnimation(keyPath: "opacity")
             show.values = [0, 1, 0.7, 0]
@@ -379,8 +405,8 @@ final class EclipseChromeView: NSView, ThemeChrome {
             move.toValue = NSValue(size: CGSize(width: drift.x, height: drift.y))
             let group = CAAnimationGroup()
             group.animations = [show, move]
-            group.duration = 1.3
-            group.beginTime = now + 0.12 + Double(index) * 0.05
+            group.duration = 1.4
+            group.beginTime = now + 0.2 + Double(index) * 0.05
             group.timingFunction = CAMediaTimingFunction(name: .easeOut)
             ghost.add(group, forKey: "flare")
         }
@@ -388,7 +414,7 @@ final class EclipseChromeView: NSView, ThemeChrome {
 
     /// A bead of sunlight racing once round the edge.
     private func runBead() {
-        let length: CGFloat = 0.07
+        let length: CGFloat = 0.1
         let start = CAKeyframeAnimation(keyPath: "strokeStart")
         start.values = [0, 1 - length]
         let end = CAKeyframeAnimation(keyPath: "strokeEnd")
@@ -398,7 +424,7 @@ final class EclipseChromeView: NSView, ThemeChrome {
         show.keyTimes = [0, 0.08, 0.85, 1]
         let group = CAAnimationGroup()
         group.animations = [start, end, show]
-        group.duration = 1.7
+        group.duration = 1.5
         group.timingFunction = CAMediaTimingFunction(controlPoints: 0.4, 0, 0.3, 1)
         bead.add(group, forKey: "bead")
     }
@@ -422,7 +448,7 @@ final class EclipseChromeView: NSView, ThemeChrome {
         move.fromValue = NSValue(point: a)
         move.toValue = NSValue(point: b)
         let show = CAKeyframeAnimation(keyPath: "opacity")
-        show.values = [0, 0.6, 0.6, 0]
+        show.values = [0, 0.85, 0.85, 0]
         show.keyTimes = [0, 0.15, 0.7, 1]
         let group = CAAnimationGroup()
         group.animations = [move, show]
@@ -715,12 +741,16 @@ final class EclipseBarTrimView: NSView {
 
 // MARK: - totality
 
-/// Switching to Eclipse plays a total eclipse across every display: the
-/// screen dims under a blazing sun, the moon slides across it, a diamond ring
-/// flashes on its last edge, and at totality the corona blooms and the stars
-/// come out — then the day returns.
+/// Switching to Eclipse plays a total eclipse across every display. The
+/// screen dims under a blazing sun and the moon slides across it; Baily's
+/// beads flicker on its last edge and the diamond ring bursts with a lens
+/// streak across the whole screen; at totality the sky goes dark, the corona
+/// blooms and turns round a pink chromosphere, a shock of light rings out and
+/// the stars come out. Then the diamond flashes on the other edge, and the
+/// light floods back.
 enum EclipseTotality {
     private static var panels: [NSPanel] = []
+    static let duration: Double = 4.6
 
     static func play() {
         guard panels.isEmpty, !Motion.reduced else { return }
@@ -738,14 +768,15 @@ enum EclipseTotality {
                 gold: Color(nsColor: Eclipse.gold),
                 silver: Color(nsColor: Eclipse.silver),
                 fringe: Color(nsColor: Eclipse.corona),
-                corona: corona
+                corona: corona,
+                width: screen.frame.width
             ))
             host.frame = NSRect(origin: .zero, size: screen.frame.size)
             panel.contentView = host
             panel.orderFrontRegardless()
             return panel
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3.9) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration) {
             for panel in panels { panel.orderOut(nil) }
             panels.removeAll()
         }
@@ -757,71 +788,151 @@ private struct EclipseTotalityView: View {
     let silver: Color
     let fringe: Color
     let corona: CGImage
+    let width: CGFloat
 
-    @State private var covered: CGFloat = 0
-    @State private var diamond = false
-    @State private var total = false
-    @State private var gone = false
+    private enum Phase: Int, Comparable {
+        case dawn, sun, beads, second, total, third, day
+        static func < (a: Phase, b: Phase) -> Bool { a.rawValue < b.rawValue }
+    }
 
-    private let sun: CGFloat = 210
+    @State private var phase = Phase.dawn
+    /// The moon's way across: 0 off to the left, 1 covering, 2 off to the right.
+    @State private var moon: CGFloat = 0
+    @State private var flash = false
+    @State private var shock = false
+    @State private var spin: Double = 0
+
+    private let sun: CGFloat = 230
+    private var rose: Color { Color(red: 1, green: 0.42, blue: 0.55) }
 
     var body: some View {
         ZStack {
-            Color(red: 0.01, green: 0.02, blue: 0.06).opacity(gone ? 0 : (total ? 0.62 : 0.3))
-            if total {
-                Twinkles(colours: [silver, gold, .white], count: 18)
-                    .opacity(gone ? 0 : 0.9)
+            // the sky: dimming as the sun goes, dark at totality
+            Color(red: 0.01, green: 0.02, blue: 0.06)
+                .opacity(phase == .dawn ? 0 : phase == .day ? 0 : phase >= .total ? 0.8 : 0.4)
+            if phase >= .total && phase < .day {
+                Twinkles(colours: [silver, gold, .white], count: 46)
+                    .opacity(0.95)
                     .transition(.opacity)
             }
+
             ZStack {
-                Image(decorative: corona, scale: 1)
-                    .resizable()
-                    .frame(width: sun / 2 / Eclipse.coronaRing * 1.02, height: sun / 2 / Eclipse.coronaRing * 1.02)
-                    .scaleEffect(total ? 1.18 : 0.92)
-                    .opacity(total ? 1 : 0)
-                    .rotationEffect(.degrees(total ? 8 : 0))
+                // the corona: two, turning against each other
+                ForEach(0..<2, id: \.self) { index in
+                    Image(decorative: corona, scale: 1)
+                        .resizable()
+                        .frame(width: coronaSide, height: coronaSide)
+                        .scaleEffect(x: index == 0 ? 1 : -1.07, y: index == 0 ? 1 : 1.07)
+                        .rotationEffect(.degrees(index == 0 ? spin : -spin * 0.7 + 20))
+                        .scaleEffect(phase == .total ? 1.3 : 0.85)
+                        .opacity(phase == .total ? (index == 0 ? 1 : 0.6) : 0)
+                        .blendMode(.screen)
+                }
+                // the sun
                 Circle()
                     .fill(RadialGradient(colors: [.white, gold, fringe.opacity(0.9)], center: .center,
                                          startRadius: 4, endRadius: sun / 2))
                     .frame(width: sun, height: sun)
-                    .shadow(color: gold, radius: 40)
-                    .shadow(color: fringe.opacity(0.6), radius: 90)
-                    .opacity(total ? 0 : 1)
+                    .shadow(color: gold, radius: 50)
+                    .shadow(color: fringe.opacity(0.6), radius: 120)
+                    .opacity(phase >= .sun && (phase < .total || phase == .day) ? 1 : 0)
+                    .scaleEffect(phase == .dawn ? 0.5 : 1)
+                // the chromosphere, a thin pink ring round the moon at totality
+                Circle()
+                    .stroke(rose.opacity(0.85), lineWidth: 2.5)
+                    .frame(width: sun + 6, height: sun + 6)
+                    .shadow(color: rose, radius: 8)
+                    .opacity(phase == .total ? 1 : 0)
+                // the moon
                 Circle()
                     .fill(Color(nsColor: Eclipse.night))
-                    .overlay(Circle().stroke(silver.opacity(total ? 0.35 : 0), lineWidth: 1))
+                    .overlay(Circle().stroke(silver.opacity(phase == .total ? 0.35 : 0), lineWidth: 1))
                     .frame(width: sun + 4, height: sun + 4)
-                    .offset(x: (1 - covered) * -(sun + 60), y: (1 - covered) * 24)
-                // the diamond ring: the last bead of sunlight on the edge
-                Image(systemName: "sparkle")
-                    .font(.system(size: 58, weight: .ultraLight))
-                    .foregroundColor(.white)
-                    .shadow(color: gold, radius: 16)
-                    .shadow(color: .white, radius: 30)
-                    .scaleEffect(diamond ? 1.4 : 0.2)
-                    .opacity(diamond ? 1 : 0)
-                    .offset(x: sun / 2 - 6, y: -12)
+                    .offset(x: (moon - 1) * (sun + 80), y: (moon - 1) * -26)
+                    .opacity(phase == .dawn ? 0 : 1)
+                // Baily's beads, on the edge the light is leaving by
+                ForEach(0..<7, id: \.self) { index in
+                    let angle = Double(index - 3) * 0.17
+                    let side: CGFloat = phase >= .third ? -1 : 1
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: [5, 8, 4, 10, 5, 7, 4][index], height: [5, 8, 4, 10, 5, 7, 4][index])
+                        .shadow(color: gold, radius: 6)
+                        .offset(x: side * cos(angle) * (sun / 2 + 1), y: sin(angle) * (sun / 2 + 1))
+                        .opacity(phase == .beads ? 1 : 0)
+                }
+                // the diamond ring, and the streak it throws across the lens
+                let side: CGFloat = phase >= .third ? -1 : 1
+                ZStack {
+                    Capsule()
+                        .fill(LinearGradient(colors: [.clear, gold.opacity(0.25), fringe.opacity(0.12), .clear],
+                                             startPoint: .leading, endPoint: .trailing))
+                        .frame(width: width * 0.9, height: 40)
+                        .blur(radius: 8)
+                    Capsule()
+                        .fill(LinearGradient(colors: [.clear, gold.opacity(0.6), .white, gold.opacity(0.6), .clear],
+                                             startPoint: .leading, endPoint: .trailing))
+                        .frame(width: width * 1.1, height: 3)
+                    Capsule()
+                        .fill(LinearGradient(colors: [.clear, .white.opacity(0.7), .clear],
+                                             startPoint: .top, endPoint: .bottom))
+                        .frame(width: 2, height: 260)
+                    Image(systemName: "sparkle")
+                        .font(.system(size: 70, weight: .ultraLight))
+                        .foregroundColor(.white)
+                        .shadow(color: gold, radius: 18)
+                        .shadow(color: .white, radius: 36)
+                }
+                .scaleEffect(x: flash ? 1 : 0.1, y: flash ? 1 : 0.3)
+                .opacity(flash ? 1 : 0)
+                .offset(x: side * (sun / 2 - 4), y: -side * 14)
+                // the shock of light at second contact
+                Circle()
+                    .stroke(gold.opacity(0.8), lineWidth: shock ? 0.5 : 4)
+                    .frame(width: sun + 6, height: sun + 6)
+                    .shadow(color: gold, radius: 10)
+                    .scaleEffect(shock ? 5.5 : 1)
+                    .opacity(shock ? 0 : (phase >= .second ? 0.9 : 0))
             }
-            .scaleEffect(gone ? 1.25 : 1)
-            .opacity(gone ? 0 : 1)
-            .blur(radius: gone ? 12 : 0)
+            .scaleEffect(phase == .day ? 1.3 : 1)
+            .opacity(phase == .day ? 0 : 1)
+            .blur(radius: phase == .day ? 14 : 0)
+
+            // the light flooding back
+            Color(red: 1, green: 0.95, blue: 0.85)
+                .opacity(phase == .day ? 0 : flash ? 0.14 : 0)
+                .blendMode(.screen)
         }
         .ignoresSafeArea()
-        .onAppear {
-            withAnimation(.easeOut(duration: 1.45)) { covered = 1 }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.05) {
-                withAnimation(.easeOut(duration: 0.2)) { diamond = true }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                    withAnimation(.easeIn(duration: 0.25)) { diamond = false }
-                }
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.42) {
-                withAnimation(.easeOut(duration: 0.8)) { total = true }
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.75) {
-                withAnimation(.easeIn(duration: 1)) { gone = true }
-            }
+        .onAppear(perform: run)
+    }
+
+    private var coronaSide: CGFloat { (sun / 2 + 2) / Eclipse.coronaRing }
+
+    private func at(_ time: Double, _ action: @escaping () -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + time, execute: action)
+    }
+
+    private func run() {
+        withAnimation(.easeOut(duration: 0.5)) { phase = .sun }
+        withAnimation(.timingCurve(0.25, 0.1, 0.35, 1, duration: 1.6)) { moon = 1 }
+        at(1.2) { withAnimation(.easeOut(duration: 0.12)) { phase = .beads } }
+        at(1.5) {
+            withAnimation(.easeOut(duration: 0.14)) { flash = true; phase = .second }
+            at(0.24) { withAnimation(.easeIn(duration: 0.3)) { flash = false } }
         }
+        at(1.62) {
+            withAnimation(.easeOut(duration: 0.9)) { phase = .total }
+            withAnimation(.timingCurve(0.1, 0.7, 0.3, 1, duration: 1.1)) { shock = true }
+            withAnimation(.linear(duration: 1.6)) { spin = 24 }
+        }
+        at(3.05) {
+            withAnimation(.easeInOut(duration: 0.5)) { moon = 1.35 }
+            withAnimation(.easeOut(duration: 0.1)) { phase = .third }
+            withAnimation(.easeOut(duration: 0.14)) { flash = true }
+            at(0.22) { withAnimation(.easeIn(duration: 0.35)) { flash = false } }
+        }
+        at(3.4) { withAnimation(.easeIn(duration: 1.1)) { phase = .day } }
     }
 }
 
