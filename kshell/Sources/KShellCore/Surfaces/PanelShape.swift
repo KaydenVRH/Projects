@@ -62,6 +62,32 @@ public struct PanelStyle: Equatable, Sendable {
     public var ripple: CGFloat
     /// Abyss: where along its cycle the wave is, in radians.
     public var ripplePhase: CGFloat
+    /// Forge: each free corner cut in a two-step notch this big, like a
+    /// machined plate. 0 is the usual panel.
+    public var step: CGFloat
+    /// Forge: the far edge runs molten — slumping into the panel in uneven
+    /// lobes this many points deep — as it melts away. 0 is a solid edge.
+    public var molten: CGFloat
+    /// Forge: where the molten edge's lobes are in their churn, in radians.
+    public var moltenPhase: CGFloat
+    /// Frost: each free corner cut in two facets this big, like a cut gem.
+    /// 0 is the usual panel.
+    public var facet: CGFloat
+    /// Frost: how much of the panel has frozen over, 0…1, as a front of ice
+    /// crystals growing out of the big free corner. 1 is all of it.
+    public var freeze: CGFloat
+    /// Frost: the panel cracking apart, 0…1 — cracks running out from an
+    /// impact point widen into gaps until nothing is left. 0 is whole.
+    public var shatter: CGFloat
+    /// Phosphor: the edges bow outward this many points at their middle, the
+    /// way the glass of a cathode-ray tube does. 0 is flat.
+    public var bulge: CGFloat
+    /// Sakura: a notch this deep in the middle of the far edge, the cleft at
+    /// the tip of a cherry petal. 0 is a straight edge.
+    public var petal: CGFloat
+    /// Tempest: a lightning-bolt fracture this deep cut into the far edge,
+    /// toward the big corner. 0 is a straight edge.
+    public var bolt: CGFloat
 
     public init(
         radius: CGFloat = SheetShape.defaultRadius,
@@ -74,7 +100,16 @@ public struct PanelStyle: Equatable, Sendable {
         bite: CGFloat = 0,
         shade: CGFloat = 0,
         ripple: CGFloat = 0,
-        ripplePhase: CGFloat = 0
+        ripplePhase: CGFloat = 0,
+        step: CGFloat = 0,
+        molten: CGFloat = 0,
+        moltenPhase: CGFloat = 0,
+        facet: CGFloat = 0,
+        freeze: CGFloat = 1,
+        shatter: CGFloat = 0,
+        bulge: CGFloat = 0,
+        petal: CGFloat = 0,
+        bolt: CGFloat = 0
     ) {
         self.radius = radius
         self.filletRadius = filletRadius
@@ -87,6 +122,15 @@ public struct PanelStyle: Equatable, Sendable {
         self.shade = shade
         self.ripple = ripple
         self.ripplePhase = ripplePhase
+        self.step = step
+        self.molten = molten
+        self.moltenPhase = moltenPhase
+        self.facet = facet
+        self.freeze = freeze
+        self.shatter = shatter
+        self.bulge = bulge
+        self.petal = petal
+        self.bolt = bolt
     }
 
     /// The big cut's corner: the one a reader's eye lands on first. The other
@@ -130,6 +174,8 @@ public struct PanelStyle: Equatable, Sendable {
 public enum PanelGeometry {
     public static func path(in rect: CGRect, style: PanelStyle) -> CGPath {
         guard style.shade <= 0.001 else { return shaded(in: rect, style: style) }
+        guard style.shatter <= 0.001 else { return shattered(in: rect, style: style) }
+        guard style.freeze >= 0.999 else { return frozen(in: rect, style: style) }
         guard style.interlace < 1 else { return solidPath(in: rect, style: style) }
         // A hologram resolving: the outline, kept only where the scanlines are.
         guard style.interlace > 0.002, rect.width > 0, rect.height > 0 else { return CGMutablePath() }
@@ -212,6 +258,11 @@ public enum PanelGeometry {
             return outline.subtracting(disc)
         }
         if style.ripple > 0 { return ripplePath(in: rect, style: style) }
+        if style.step > 0 || style.molten > 0 { return forgePath(in: rect, style: style) }
+        if style.facet > 0 { return facetPath(in: rect, style: style) }
+        if style.bulge > 0 { return bulgePath(in: rect, style: style) }
+        if style.petal > 0 { return petalPath(in: rect, style: style) }
+        if style.bolt > 0 { return boltPath(in: rect, style: style) }
         if style.hud > 0 { return hudPath(in: rect, style: style) }
         if style.cut > 0 { return cutPath(in: rect, style: style) }
         if style.notch > 0 { return notchPath(in: rect, style: style) }
@@ -400,6 +451,320 @@ public enum PanelGeometry {
             path.addPath(filletPath(corner, in: rect, radius: fillet, attachment: style.attachment))
         }
         return path
+    }
+
+    // MARK: the newer flagships
+
+    /// An outline drawn as if the panel sat on the bottom edge — `x` along the
+    /// frame, `y` out from it, `w`×`h` — then turned to the side it really
+    /// sits on, with curved fillets where it meets the frame (or straight
+    /// flanges, `flanges`). `profile` gives the outline's points in that
+    /// space, starting at the near edge's leading end.
+    private static func oriented(
+        in rect: CGRect,
+        style: PanelStyle,
+        flanges: Bool = false,
+        profile: (_ w: CGFloat, _ h: CGFloat, _ floating: Bool) -> [CGPoint]
+    ) -> CGPath {
+        let vertical = style.attachment == .leading || style.attachment == .trailing
+        let w = vertical ? rect.height : rect.width
+        let h = vertical ? rect.width : rect.height
+        guard w > 0, h > 0 else { return CGMutablePath() }
+        func place(_ p: CGPoint) -> CGPoint {
+            switch style.attachment {
+            case .none, .bottom: return CGPoint(x: rect.minX + p.x, y: rect.minY + p.y)
+            case .top: return CGPoint(x: rect.minX + p.x, y: rect.maxY - p.y)
+            case .leading: return CGPoint(x: rect.minX + p.y, y: rect.minY + p.x)
+            case .trailing: return CGPoint(x: rect.maxX - p.y, y: rect.minY + p.x)
+            }
+        }
+        let path = CGMutablePath()
+        path.addLines(between: profile(w, h, style.attachment == .none).map(place))
+        path.closeSubpath()
+        if flanges {
+            addFlanges(to: path, in: rect, style: style)
+        } else {
+            let fillet = max(0, min(style.filletRadius, min(rect.width, rect.height) / 2))
+            if fillet > 0 {
+                for corner in corners(of: style.filletCorners) {
+                    path.addPath(filletPath(corner, in: rect, radius: fillet, attachment: style.attachment))
+                }
+            }
+        }
+        return path
+    }
+
+    /// A quarter circle as points, from angle `a0` to `a1`.
+    private static func arcPoints(_ centre: CGPoint, _ r: CGFloat, from a0: CGFloat, to a1: CGFloat,
+                                  steps: Int = 8) -> [CGPoint] {
+        (0...steps).map { i in
+            let a = a0 + (a1 - a0) * CGFloat(i) / CGFloat(steps)
+            return CGPoint(x: centre.x + r * cos(a), y: centre.y + r * sin(a))
+        }
+    }
+
+    /// The Forge outline: each free corner cut in a two-step notch, like a
+    /// machined plate, with straight flanges where it meets the frame. Melting,
+    /// the far edge slumps into the panel in uneven lobes.
+    private static func forgePath(in rect: CGRect, style: PanelStyle) -> CGPath {
+        oriented(in: rect, style: style, flanges: true) { w, h, floating in
+            let s = max(0, min(style.step, min(w, h) / 4))
+            let half = s / 2
+            var points: [CGPoint] = []
+            // the near edge's corners: stepped too, when the panel floats
+            if floating && s > 0 {
+                points += [CGPoint(x: s, y: 0), CGPoint(x: s, y: half), CGPoint(x: half, y: half),
+                           CGPoint(x: half, y: s), CGPoint(x: 0, y: s)]
+            } else {
+                points.append(CGPoint(x: 0, y: 0))
+            }
+            points += [CGPoint(x: 0, y: h - s), CGPoint(x: half, y: h - s), CGPoint(x: half, y: h - half),
+                       CGPoint(x: s, y: h - half), CGPoint(x: s, y: h)]
+            // the far edge: straight, or slumping where it runs molten
+            let depth = min(style.molten, h * 0.45)
+            if depth > 0.01 {
+                let span = max(0, w - 2 * s)
+                let count = max(8, Int(span / 5))
+                for i in 1..<count {
+                    let x = s + span * CGFloat(i) / CGFloat(count)
+                    let u = (x - s) / max(1, span)
+                    let a = style.moltenPhase
+                    // three lobes of different reach, churning at different rates
+                    var sag = 0.55 + 0.25 * sin(2 * .pi * u * 1.7 + a)
+                    sag += 0.2 * sin(2 * .pi * u * 4.3 - a * 1.6)
+                    sag += 0.12 * sin(2 * .pi * u * 9.1 + a * 2.3)
+                    let envelope = pow(sin(.pi * u), 0.6)
+                    points.append(CGPoint(x: x, y: h - depth * max(0, min(1, sag)) * envelope))
+                }
+            }
+            points += [CGPoint(x: w - s, y: h), CGPoint(x: w - s, y: h - half), CGPoint(x: w - half, y: h - half),
+                       CGPoint(x: w - half, y: h - s), CGPoint(x: w, y: h - s)]
+            if floating && s > 0 {
+                points += [CGPoint(x: w, y: s), CGPoint(x: w - half, y: s), CGPoint(x: w - half, y: half),
+                           CGPoint(x: w - s, y: half), CGPoint(x: w - s, y: 0)]
+            } else {
+                points.append(CGPoint(x: w, y: 0))
+            }
+            return points
+        }
+    }
+
+    /// The Frost outline: each free corner cut in two facets, the way a gem
+    /// is, meeting the frame in curved fillets.
+    private static func facetPath(in rect: CGRect, style: PanelStyle) -> CGPath {
+        oriented(in: rect, style: style) { w, h, floating in
+            let f = max(0, min(style.facet, min(w, h) / 3))
+            // a corner as two facets: steep, then shallow
+            func corner(_ origin: CGPoint, _ sx: CGFloat, _ sy: CGFloat) -> [CGPoint] {
+                [CGPoint(x: origin.x, y: origin.y + sy * f),
+                 CGPoint(x: origin.x + sx * f * 0.22, y: origin.y + sy * f * 0.42),
+                 CGPoint(x: origin.x + sx * f * 0.42, y: origin.y + sy * f * 0.22),
+                 CGPoint(x: origin.x + sx * f, y: origin.y)]
+            }
+            var points: [CGPoint] = []
+            if floating {
+                points += corner(CGPoint(x: 0, y: 0), 1, 1).reversed()
+            } else {
+                points.append(CGPoint(x: 0, y: 0))
+            }
+            points += corner(CGPoint(x: 0, y: h), 1, -1)
+            points += corner(CGPoint(x: w, y: h), -1, -1).reversed()
+            if floating {
+                points += corner(CGPoint(x: w, y: 0), -1, 1)
+            } else {
+                points.append(CGPoint(x: w, y: 0))
+            }
+            return points
+        }
+    }
+
+    /// Where the Frost panel's ice starts growing from, and cracks from.
+    static func frostSeed(in rect: CGRect, style: PanelStyle) -> CGPoint {
+        let corner = cornerPoint(style.bigCut, in: rect)
+        // a little in from the corner, so the first crystals are inside
+        return CGPoint(x: corner.x + (rect.midX - corner.x) * 0.12, y: corner.y + (rect.midY - corner.y) * 0.12)
+    }
+
+    /// The front of a Frost panel freezing over: a spiky star of ice grown
+    /// out of the seed to `freeze` of the way across the panel.
+    static func frostFront(in rect: CGRect, style: PanelStyle) -> CGPath {
+        let seed = frostSeed(in: rect, style: style)
+        let reach = hypot(rect.width, rect.height) * 1.05 * max(0, style.freeze)
+        let path = CGMutablePath()
+        let count = 54
+        for i in 0..<count {
+            let a = 2 * .pi * CGFloat(i) / CGFloat(count)
+            // long and short spikes, unevenly, like dendrites
+            let spike: CGFloat = i % 2 == 0 ? 1 : 0.8
+            let wobble = 1 + 0.12 * sin(a * 5 + 1.3) + 0.07 * sin(a * 11 + 0.4)
+            let r = reach * spike * wobble
+            let p = CGPoint(x: seed.x + r * cos(a), y: seed.y + r * sin(a))
+            if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
+        }
+        path.closeSubpath()
+        return path
+    }
+
+    /// The outline, kept only where the ice has reached.
+    private static func frozen(in rect: CGRect, style: PanelStyle) -> CGPath {
+        guard style.freeze > 0.002, rect.width > 0, rect.height > 0 else { return CGMutablePath() }
+        var whole = style
+        whole.freeze = 1
+        return path(in: rect, style: whole).intersection(frostFront(in: rect, style: style))
+    }
+
+    /// The cracks a Frost panel shatters along: a few running out from the
+    /// impact point, kinked, and a ring round it. In the rectangle's own
+    /// coordinates.
+    static func frostCracks(in rect: CGRect, style: PanelStyle) -> CGPath {
+        let seed = CGPoint(x: rect.midX + rect.width * 0.12, y: rect.midY + rect.height * 0.08)
+        let reach = hypot(rect.width, rect.height)
+        let path = CGMutablePath()
+        let rays = 7
+        for i in 0..<rays {
+            let a = 2 * .pi * CGFloat(i) / CGFloat(rays) + 0.35
+            var p = seed
+            path.move(to: p)
+            var angle = a
+            var travelled: CGFloat = 0
+            var k = 0
+            while travelled < reach {
+                let leg = 28 + CGFloat((i * 37 + k * 23) % 40)
+                // each leg turns a little, alternately
+                angle += (k % 2 == 0 ? 0.28 : -0.22) * (i % 2 == 0 ? 1 : -1)
+                p = CGPoint(x: p.x + leg * cos(angle), y: p.y + leg * sin(angle))
+                path.addLine(to: p)
+                travelled += leg
+                k += 1
+            }
+        }
+        let ring = min(rect.width, rect.height) * 0.22
+        path.addEllipse(in: CGRect(x: seed.x - ring, y: seed.y - ring * 0.8, width: ring * 2, height: ring * 1.6))
+        return path
+    }
+
+    /// The outline with its cracks opened into gaps `shatter` wide.
+    private static func shattered(in rect: CGRect, style: PanelStyle) -> CGPath {
+        guard style.shatter < 0.999, rect.width > 0, rect.height > 0 else { return CGMutablePath() }
+        var whole = style
+        whole.shatter = 0
+        let outline = path(in: rect, style: whole)
+        let gaps = frostCracks(in: rect, style: style)
+            .copy(strokingWithWidth: 1 + 26 * style.shatter, lineCap: .round, lineJoin: .miter, miterLimit: 3)
+        return outline.subtracting(gaps)
+    }
+
+    /// The Phosphor outline: a rounded screen whose edges bow outward toward
+    /// their middles, the way a picture tube's glass does — inset at the
+    /// corners, touching the rectangle at the middle of each free edge. The
+    /// side against the frame stays straight, with curved fillets.
+    private static func bulgePath(in rect: CGRect, style: PanelStyle) -> CGPath {
+        oriented(in: rect, style: style) { w, h, floating in
+            let b = max(0, min(style.bulge, min(w, h) / 8))
+            let r = max(0, min(style.radius, min(w, h) / 2 - b))
+            var points: [CGPoint] = []
+            // an edge from a to b bowing outward (toward `out`) by `b` at its middle
+            func edge(_ a: CGPoint, _ z: CGPoint, out: CGPoint) -> [CGPoint] {
+                let steps = 16
+                return (1..<steps).map { i in
+                    let u = CGFloat(i) / CGFloat(steps)
+                    let bow = b * sin(.pi * u)
+                    return CGPoint(x: a.x + (z.x - a.x) * u + out.x * bow, y: a.y + (z.y - a.y) * u + out.y * bow)
+                }
+            }
+            let lo: CGFloat = floating ? b : 0
+            // the leading side, bottom to top
+            if floating {
+                points += arcPoints(CGPoint(x: b + r, y: b + r), r, from: .pi * 1.5, to: .pi)
+            } else {
+                points.append(CGPoint(x: 0, y: 0))
+            }
+            let sideX: CGFloat = floating ? b : 0
+            points += edge(CGPoint(x: sideX, y: lo + (floating ? r : 0)), CGPoint(x: sideX, y: h - b - r),
+                           out: CGPoint(x: floating ? -1 : 0, y: 0))
+            points += arcPoints(CGPoint(x: sideX + r, y: h - b - r), r, from: .pi, to: .pi / 2)
+            // the far edge
+            points += edge(CGPoint(x: sideX + r, y: h - b), CGPoint(x: w - sideX - r, y: h - b), out: CGPoint(x: 0, y: 1))
+            points += arcPoints(CGPoint(x: w - sideX - r, y: h - b - r), r, from: .pi / 2, to: 0)
+            points += edge(CGPoint(x: w - sideX, y: h - b - r), CGPoint(x: w - sideX, y: lo + (floating ? r : 0)),
+                           out: CGPoint(x: floating ? 1 : 0, y: 0))
+            if floating {
+                points += arcPoints(CGPoint(x: w - b - r, y: b + r), r, from: 0, to: -.pi / 2)
+                points += edge(CGPoint(x: w - b - r, y: b), CGPoint(x: b + r, y: b), out: CGPoint(x: 0, y: -1))
+            } else {
+                points.append(CGPoint(x: w, y: 0))
+            }
+            return points
+        }
+    }
+
+    /// The Sakura outline: generously rounded, with the cleft of a cherry
+    /// petal's tip notched into the middle of the far edge.
+    private static func petalPath(in rect: CGRect, style: PanelStyle) -> CGPath {
+        oriented(in: rect, style: style) { w, h, floating in
+            let r = max(0, min(style.radius * 1.25, min(w, h) / 2))
+            let n = max(0, min(style.petal, h / 5, (w - 2 * r) / 4))
+            var points: [CGPoint] = []
+            if floating {
+                points += arcPoints(CGPoint(x: r, y: r), r, from: .pi * 1.5, to: .pi)
+            } else {
+                points.append(CGPoint(x: 0, y: 0))
+            }
+            points += arcPoints(CGPoint(x: r, y: h - r), r, from: .pi, to: .pi / 2)
+            // the far edge, dipping into the cleft at its middle: sharp at the
+            // bottom, easing out to the edge either side
+            let reach = n * 1.6
+            let span = w - 2 * r
+            let count = max(12, Int(span / 4))
+            for i in 1..<count {
+                let x = r + span * CGFloat(i) / CGFloat(count)
+                let d = abs(x - w / 2)
+                let dip = d < reach ? n * pow(1 - d / reach, 1.7) : 0
+                points.append(CGPoint(x: x, y: h - dip))
+            }
+            points += arcPoints(CGPoint(x: w - r, y: h - r), r, from: .pi / 2, to: 0)
+            if floating {
+                points += arcPoints(CGPoint(x: w - r, y: r), r, from: 0, to: -.pi / 2)
+            } else {
+                points.append(CGPoint(x: w, y: 0))
+            }
+            return points
+        }
+    }
+
+    /// The Tempest outline: corners clipped short, and a lightning bolt's
+    /// zigzag fracture cut into the far edge toward its big corner, with
+    /// straight flanges where it meets the frame.
+    private static func boltPath(in rect: CGRect, style: PanelStyle) -> CGPath {
+        // the fracture sits toward the big corner: in the drawing's own space
+        // that is the start of the far edge for a floating or bottom panel,
+        // and its end for the others (see `bigCut` and `oriented`)
+        let mirrored = style.attachment != .none && style.attachment != .bottom
+        return oriented(in: rect, style: style, flanges: true) { w, h, floating in
+            let z = max(0, min(style.bolt, h / 5))
+            let c = max(0, min(z * 0.8, min(w, h) / 4))
+            var points: [CGPoint] = []
+            if floating {
+                points += [CGPoint(x: c, y: 0), CGPoint(x: 0, y: c)]
+            } else {
+                points.append(CGPoint(x: 0, y: 0))
+            }
+            points += [CGPoint(x: 0, y: h - c), CGPoint(x: c, y: h)]
+            // the bolt: down, back, further down, back up — a jagged dent
+            let start = (mirrored ? 0.58 : 0.16) * w
+            let unit = max(6, min(w * 0.05, 22))
+            let zig: [(CGFloat, CGFloat)] = [(0, 0), (1.1, 0.55), (0.9, 0.3), (2.1, 1.0), (1.9, 0.62), (3.0, 0.82), (4.0, 0)]
+            for (dx, dy) in zig {
+                points.append(CGPoint(x: start + dx * unit, y: h - dy * z))
+            }
+            points += [CGPoint(x: w - c, y: h), CGPoint(x: w, y: h - c)]
+            if floating {
+                points += [CGPoint(x: w, y: c), CGPoint(x: w - c, y: 0)]
+            } else {
+                points.append(CGPoint(x: w, y: 0))
+            }
+            return points
+        }
     }
 
     /// The Stark outline, drawn as if the panel sat on the bottom edge — the

@@ -27,6 +27,11 @@ public final class BarViewModel: ObservableObject {
         Neon.update(for: config.theme)
         Eclipse.update(for: config.theme)
         Abyss.update(for: config.theme)
+        Forge.update(for: config.theme)
+        Frost.update(for: config.theme)
+        Phosphor.update(for: config.theme)
+        Sakura.update(for: config.theme)
+        Tempest.update(for: config.theme)
         left = []
         center = []
         right = []
@@ -44,6 +49,11 @@ public final class BarViewModel: ObservableObject {
         if Neon.update(for: config.theme) { NeonBoot.play() }
         if Eclipse.update(for: config.theme) { EclipseTotality.play() }
         if Abyss.update(for: config.theme) { AbyssDive.play() }
+        if Forge.update(for: config.theme) { ForgeIgnite.play() }
+        if Frost.update(for: config.theme) { FrostFreeze.play() }
+        if Phosphor.update(for: config.theme) { PhosphorBoot.play() }
+        if Sakura.update(for: config.theme) { SakuraGust.play() }
+        if Tempest.update(for: config.theme) { TempestStrike.play() }
         build(from: config)
     }
 
@@ -60,7 +70,12 @@ public final class BarViewModel: ObservableObject {
             notch: Arcane.isArcane(theme) ? Arcane.panelNotch : 0,
             hud: Hud.isHud(theme) ? Hud.panelChamfer : 0,
             bite: Eclipse.isEclipse(theme) ? Eclipse.panelBite : 0,
-            ripple: Abyss.isAbyss(theme) ? Abyss.panelRipple : 0
+            ripple: Abyss.isAbyss(theme) ? Abyss.panelRipple : 0,
+            step: Forge.isForge(theme) ? Forge.panelStep : 0,
+            facet: Frost.isFrost(theme) ? Frost.panelFacet : 0,
+            bulge: Phosphor.isPhosphor(theme) ? Phosphor.panelBulge : 0,
+            petal: Sakura.isSakura(theme) ? Sakura.panelPetal : 0,
+            bolt: Tempest.isTempest(theme) ? Tempest.panelBolt : 0
         )
     }
 

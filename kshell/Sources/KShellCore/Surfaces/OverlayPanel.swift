@@ -171,7 +171,12 @@ public final class OverlayPanel: NSPanel {
                           notch: Arcane.active ? Arcane.panelNotch : 0,
                           hud: Hud.active ? Hud.panelChamfer : 0,
                           bite: Eclipse.active ? Eclipse.panelBite : 0,
-                          ripple: Abyss.active ? Abyss.panelRipple : 0)
+                          ripple: Abyss.active ? Abyss.panelRipple : 0,
+                          step: Forge.active ? Forge.panelStep : 0,
+                          facet: Frost.active ? Frost.panelFacet : 0,
+                          bulge: Phosphor.active ? Phosphor.panelBulge : 0,
+                          petal: Sakura.active ? Sakura.panelPetal : 0,
+                          bolt: Tempest.active ? Tempest.panelBolt : 0)
 
         // A popup that doesn't take the keyboard must not activate the app when
         // clicked, or a stray notification would steal the front from a terminal.
@@ -222,7 +227,12 @@ public final class OverlayPanel: NSPanel {
             : Arcane.active ? ArcaneChromeView(frame: .zero)
             : Neon.active ? NeonChromeView(frame: .zero)
             : Eclipse.active ? EclipseChromeView(frame: .zero)
-            : Abyss.active ? AbyssChromeView(frame: .zero) : nil
+            : Abyss.active ? AbyssChromeView(frame: .zero)
+            : Forge.active ? ForgeChromeView(frame: .zero)
+            : Frost.active ? FrostChromeView(frame: .zero)
+            : Phosphor.active ? PhosphorChromeView(frame: .zero)
+            : Sakura.active ? SakuraChromeView(frame: .zero)
+            : Tempest.active ? TempestChromeView(frame: .zero) : nil
         if let chrome {
             container.addSubview(chrome)
             self.chrome = chrome

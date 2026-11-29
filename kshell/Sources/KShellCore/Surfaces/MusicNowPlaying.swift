@@ -142,6 +142,10 @@ struct NowPlayingCard: View {
                 } else if Abyss.isAbyss(theme) {
                     AbyssCover(player: player, path: path, teal: theme.accent?.color ?? tint,
                                jelly: theme.highlight?.color ?? tint)
+                } else if let flagship = Flagship(theme: theme),
+                          [.forge, .frost, .phosphor, .sakura, .tempest].contains(flagship) {
+                    NewerFlagshipCover(flagship: flagship, player: player, path: path,
+                                       accent: theme.accent?.color ?? tint, highlight: theme.highlight?.color ?? tint)
                 } else {
                     ArtworkHero(player: player, path: path, tint: tint, dim: dim)
                 }
@@ -206,7 +210,7 @@ struct NowPlayingCard: View {
             PlayButton(playing: player.isPlaying, tint: tint, tintColour: tintColour,
                        hud: Hud.isHud(theme), arcane: Arcane.isArcane(theme),
                        neon: Neon.isNeon(theme), eclipse: Eclipse.isEclipse(theme),
-                       abyss: Abyss.isAbyss(theme)) { player.toggle() }
+                       abyss: Abyss.isAbyss(theme), flagship: Flagship(theme: theme)) { player.toggle() }
             Spacer(minLength: 0)
             SkipButton(symbol: "forward.fill", colour: foreground) { player.next() }
                 .disabled(!player.hasTrack)
@@ -532,14 +536,25 @@ struct PlayButton: View {
     var eclipse = false
     /// Abyss: a glowing bubble that pings while it plays.
     var abyss = false
+    /// The newer flagships (Forge, Frost, Phosphor, Sakura, Tempest) say
+    /// which they are here; the older ones have their own flags above.
+    var flagship: Flagship?
     let action: () -> Void
+
+    /// Which of the newer flagships, if one is on.
+    private var newer: Flagship? {
+        guard let flagship, [.forge, .frost, .phosphor, .sakura, .tempest].contains(flagship) else { return nil }
+        return flagship
+    }
 
     @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
             ZStack {
-                if neon {
+                if let newer {
+                    NewerFlagshipPlayFace(flagship: newer, playing: playing, hovering: hovering, tint: tint)
+                } else if neon {
                     SlantShape(slant: 10)
                         .stroke(Color(nsColor: Neon.cyan), lineWidth: 1.4)
                         .frame(width: 66, height: 48)
@@ -590,18 +605,19 @@ struct PlayButton: View {
                 }
                 Image(systemName: playing ? "pause.fill" : "play.fill")
                     .font(.system(size: 20, weight: .bold))
-                    .foregroundColor(hud && !playing || eclipse ? tint
+                    .foregroundColor(newer.map { NewerFlagshipPlayFace.glyph(for: $0, playing: playing, tint: tint) }
+                                     ?? (hud && !playing || eclipse ? tint
                                      : abyss ? .white
-                                     : (tintColour.map(prefersDarkText) ?? true ? .black.opacity(0.82) : .white))
+                                     : (tintColour.map(prefersDarkText) ?? true ? .black.opacity(0.82) : .white)))
                     .contentTransition(.symbolEffect(.replace.downUp))
                     .offset(x: playing ? 0 : 1.5)
             }
-            .frame(width: playing || arcane || neon || eclipse || abyss ? 56 : 62, height: 56)
+            .frame(width: playing || arcane || neon || eclipse || abyss || newer != nil ? 56 : 62, height: 56)
             .contentShape(Rectangle())
         }
         .pressBounce()
         .scaleEffect(hovering ? 1.06 : 1)
-        .rotationEffect(.degrees(playing || hud || arcane || neon || eclipse || abyss ? 0 : -6))
+        .rotationEffect(.degrees(playing || hud || arcane || neon || eclipse || abyss || newer != nil ? 0 : -6))
         .onHover { hovering = $0 }
         .animation(.kBouncy, value: playing)
         .animation(.kHover, value: hovering)
@@ -1165,5 +1181,224 @@ private struct NeonSplit<Content: View>: View {
             content
         }
         .animation(.spring(response: 0.14, dampingFraction: 0.6), value: split)
+    }
+}
+
+// MARK: - the newer flagships' play buttons
+
+/// The play button's face for Forge, Frost, Phosphor, Sakura and Tempest.
+struct NewerFlagshipPlayFace: View {
+    let flagship: Flagship
+    let playing: Bool
+    let hovering: Bool
+    let tint: Color
+
+    /// The glyph's colour on each face.
+    static func glyph(for flagship: Flagship, playing: Bool, tint: Color) -> Color {
+        switch flagship {
+        case .forge: return Color(nsColor: Forge.soot)
+        case .frost: return .white
+        case .phosphor: return playing ? Color(nsColor: Phosphor.tube) : tint
+        case .sakura: return Color(nsColor: Sakura.dusk)
+        default: return Color(nsColor: Tempest.slate)
+        }
+    }
+
+    var body: some View {
+        switch flagship {
+        case .forge:
+            // a white-hot nut, embers lifting off it while it plays
+            ZStack {
+                if playing {
+                    RisingEmbers(colours: [tint, Color(nsColor: Forge.gold)], count: 5)
+                        .frame(width: 70, height: 70)
+                }
+                NutShape()
+                    .fill(RadialGradient(colors: [Color(nsColor: Forge.gold), tint, Color(nsColor: Forge.ember)],
+                                         center: .center, startRadius: 2, endRadius: 40))
+                    .overlay(NutShape().stroke(Color(nsColor: Forge.gold), lineWidth: 1.2))
+                    .shadow(color: tint.opacity(hovering ? 1 : 0.75), radius: hovering ? 18 : 11)
+                    .frame(width: 56, height: 56)
+            }
+        case .frost:
+            ZStack {
+                if playing {
+                    Spinning(period: 8) {
+                        SnowflakeShape().stroke(tint.opacity(0.7), lineWidth: 1).frame(width: 72, height: 72)
+                    }
+                }
+                IceCrystal(tint: tint, lit: true)
+                    .frame(width: 58, height: 58)
+                    .shadow(color: tint.opacity(hovering ? 1 : 0.7), radius: hovering ? 16 : 10)
+            }
+        case .phosphor:
+            ZStack {
+                CRTShape(bulge: 3)
+                    .fill(playing ? tint : tint.opacity(0.08))
+                    .overlay(CRTShape(bulge: 3).stroke(tint, lineWidth: 1.4))
+                    .shadow(color: tint.opacity(hovering ? 1 : 0.7), radius: hovering ? 16 : 9)
+                if playing { Scanlines(opacity: 0.3).clipShape(CRTShape(bulge: 3)) }
+            }
+            .frame(width: 62, height: 50)
+        case .sakura:
+            ZStack {
+                Spinning(period: playing ? 10 : 60) {
+                    BlossomShape()
+                        .fill(RadialGradient(colors: [Color(nsColor: Sakura.lantern), tint], center: .center,
+                                             startRadius: 2, endRadius: 34))
+                        .frame(width: 64, height: 64)
+                }
+                .shadow(color: tint.opacity(hovering ? 1 : 0.7), radius: hovering ? 16 : 10)
+            }
+        default:
+            ZStack {
+                if playing {
+                    CrackleRing(colour: tint).frame(width: 74, height: 74)
+                }
+                DiamondShape()
+                    .fill(LinearGradient(colors: [Color(nsColor: Tempest.flash), tint], startPoint: .top, endPoint: .bottom))
+                    .shadow(color: tint.opacity(hovering ? 1 : 0.75), radius: hovering ? 18 : 11)
+                    .frame(width: 60, height: 60)
+            }
+        }
+    }
+}
+
+// MARK: - the newer flagships' covers
+
+/// The cover for Forge, Frost, Phosphor, Sakura and Tempest: each frames the
+/// artwork its own way and moves with the music.
+private struct NewerFlagshipCover: View {
+    let flagship: Flagship
+    @ObservedObject var player: MusicPlayer
+    let path: String?
+    let accent: Color
+    let highlight: Color
+
+    var body: some View {
+        ZStack {
+            RadialSpectrum(spectrum: player.spectrum, tint: accent, playing: player.isPlaying, inner: 90)
+                .frame(width: 236, height: 236)
+                .opacity(flagship == .phosphor ? 0.55 : 0.75)
+            surroundings
+            disc
+                .id(path ?? "none")
+                .transition(arrival)
+        }
+        .frame(width: 236, height: 236)
+        .padding(.vertical, -20)
+        .animation(.spring(response: 0.6, dampingFraction: 0.75), value: path)
+    }
+
+    /// What goes on round the cover.
+    @ViewBuilder private var surroundings: some View {
+        switch flagship {
+        case .forge:
+            Circle()
+                .fill(RadialGradient(colors: [accent.opacity(player.isPlaying ? 0.45 : 0.2), .clear],
+                                     center: .center, startRadius: 40, endRadius: 118))
+            RisingEmbers(colours: [accent, highlight, Color(nsColor: Forge.ember)], count: 9)
+                .opacity(player.isPlaying ? 1 : 0.3)
+        case .frost:
+            Spinning(period: player.isPlaying ? 20 : 90) {
+                SnowflakeShape()
+                    .stroke(LinearGradient(colors: [.white.opacity(0.5), accent.opacity(0.3)], startPoint: .top, endPoint: .bottom),
+                            lineWidth: 1.2)
+                    .frame(width: 214, height: 214)
+            }
+            FallingSnow(colour: .white.opacity(0.85), count: 9)
+                .opacity(player.isPlaying ? 1 : 0.35)
+        case .phosphor:
+            HexScroll(colour: accent.opacity(0.3))
+                .frame(width: 200, height: 200)
+                .clipped()
+                .opacity(player.isPlaying ? 1 : 0.4)
+        case .sakura:
+            ForEach(0..<6, id: \.self) { index in
+                Blossom(colour: accent, heart: highlight, open: player.isPlaying)
+                    .frame(width: 18, height: 18)
+                    .offset(y: -96)
+                    .rotationEffect(.degrees(Double(index) * 60 + 15))
+                    .animation(.spring(response: 0.6, dampingFraction: 0.6).delay(Double(index) * 0.06), value: player.isPlaying)
+            }
+            DriftingPetals(colours: [accent, accent.opacity(0.6), .white], count: 9)
+                .opacity(player.isPlaying ? 1 : 0.35)
+        default:
+            if player.isPlaying {
+                CrackleRing(colour: accent).frame(width: 178, height: 178)
+            }
+            RainStreaks(colour: accent.opacity(0.5), count: 14)
+                .opacity(player.isPlaying ? 1 : 0.3)
+        }
+    }
+
+    private var arrival: AnyTransition {
+        switch flagship {
+        case .forge: return .asymmetric(insertion: .scale(scale: 1.25).combined(with: .opacity),
+                                        removal: .offset(y: 30).combined(with: .opacity))
+        case .frost: return .asymmetric(insertion: .scale(scale: 0.6).combined(with: .opacity),
+                                        removal: .scale(scale: 1.1).combined(with: .opacity))
+        case .phosphor: return .asymmetric(insertion: .opacity.combined(with: .offset(y: -12)),
+                                           removal: .scale(scale: 0.02).combined(with: .opacity))
+        case .sakura: return .asymmetric(insertion: .scale(scale: 0.4).combined(with: .opacity),
+                                         removal: .offset(x: 60, y: 20).combined(with: .opacity))
+        default: return .asymmetric(insertion: .scale(scale: 1.15).combined(with: .opacity), removal: .opacity)
+        }
+    }
+
+    private var disc: some View {
+        let shape = coverShape
+        return ZStack {
+            shape.fill(RadialGradient(colors: [accent.opacity(0.35), Color.black.opacity(0.8)],
+                                      center: .center, startRadius: 4, endRadius: 80))
+            if let image = ArtworkCache.shared.image(path) {
+                if flagship == .phosphor {
+                    // a green-screen picture: monochrome, tinted by the phosphor
+                    Image(nsImage: image)
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fill)
+                        .grayscale(1)
+                        .colorMultiply(accent)
+                        .contrast(1.3)
+                } else {
+                    Image(nsImage: image)
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fill)
+                }
+            } else {
+                Image(systemName: placeholder)
+                    .font(.system(size: 34, weight: .light))
+                    .foregroundStyle(LinearGradient(colors: [.white, accent], startPoint: .top, endPoint: .bottom))
+            }
+            if flagship == .phosphor { Scanlines(opacity: 0.3) }
+        }
+        .frame(width: 150, height: 150)
+        .clipShape(shape)
+        .overlay(shape.stroke(LinearGradient(colors: [highlight, accent], startPoint: .topLeading, endPoint: .bottomTrailing),
+                              lineWidth: 1.4))
+        .shadow(color: accent.opacity(0.8), radius: 16)
+        .shadow(color: highlight.opacity(0.35), radius: 30)
+    }
+
+    private var coverShape: AnyShape {
+        switch flagship {
+        case .forge: return AnyShape(NutShape())
+        case .frost: return AnyShape(HexagonShape())
+        case .phosphor: return AnyShape(CRTShape(bulge: 4))
+        case .sakura: return AnyShape(Circle())
+        default: return AnyShape(DiamondShape())
+        }
+    }
+
+    private var placeholder: String {
+        switch flagship {
+        case .forge: return "flame"
+        case .frost: return "snowflake"
+        case .phosphor: return "terminal"
+        case .sakura: return "leaf"
+        default: return "cloud.bolt"
+        }
     }
 }

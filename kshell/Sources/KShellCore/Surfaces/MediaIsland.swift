@@ -155,7 +155,12 @@ public final class MediaIslandPanel: NSPanel {
             : Arcane.active ? ArcaneChromeView(frame: .zero)
             : Neon.active ? NeonChromeView(frame: .zero)
             : Eclipse.active ? EclipseChromeView(frame: .zero)
-            : Abyss.active ? AbyssChromeView(frame: .zero) : nil
+            : Abyss.active ? AbyssChromeView(frame: .zero)
+            : Forge.active ? ForgeChromeView(frame: .zero)
+            : Frost.active ? FrostChromeView(frame: .zero)
+            : Phosphor.active ? PhosphorChromeView(frame: .zero)
+            : Sakura.active ? SakuraChromeView(frame: .zero)
+            : Tempest.active ? TempestChromeView(frame: .zero) : nil
         if let chrome {
             container.addSubview(chrome)
             self.chrome = chrome
@@ -351,7 +356,12 @@ public final class MediaIslandPanel: NSPanel {
                    notch: Arcane.active ? Arcane.panelNotch * 0.8 : 0,
                    hud: Hud.active ? Hud.panelChamfer : 0,
                    bite: Eclipse.active ? Eclipse.panelBite * 0.7 : 0,
-                   ripple: Abyss.active ? Abyss.panelRipple : 0)
+                   ripple: Abyss.active ? Abyss.panelRipple : 0,
+                   step: Forge.active ? Forge.panelStep * 0.7 : 0,
+                   facet: Frost.active ? Frost.panelFacet * 0.7 : 0,
+                   bulge: Phosphor.active ? Phosphor.panelBulge : 0,
+                   petal: Sakura.active ? Sakura.panelPetal * 0.7 : 0,
+                   bolt: Tempest.active ? Tempest.panelBolt * 0.7 : 0)
     }
 
     /// Put the island where its theme's timeline has it. Revealed (not
@@ -591,7 +601,7 @@ struct MediaIslandView: View {
 
             HStack(spacing: 22) {
                 SkipButton(symbol: "backward.fill", colour: foreground) { monitor.control(.previous) }
-                PlayButton(playing: state.isPlaying, tint: tint, tintColour: ArtworkCache.shared.tint(state.artworkPath), hud: Hud.isHud(theme), arcane: Arcane.isArcane(theme), neon: Neon.isNeon(theme), eclipse: Eclipse.isEclipse(theme), abyss: Abyss.isAbyss(theme)) {
+                PlayButton(playing: state.isPlaying, tint: tint, tintColour: ArtworkCache.shared.tint(state.artworkPath), hud: Hud.isHud(theme), arcane: Arcane.isArcane(theme), neon: Neon.isNeon(theme), eclipse: Eclipse.isEclipse(theme), abyss: Abyss.isAbyss(theme), flagship: Flagship(theme: theme)) {
                     monitor.control(.playPause)
                 }
                 SkipButton(symbol: "forward.fill", colour: foreground) { monitor.control(.next) }

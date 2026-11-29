@@ -1,4 +1,4 @@
-# kshell — example config (Synthwave)
+# kshell — example config (the flagship themes)
 # Copy to ~/.config/kshell/config.toml and edit.
 #
 # Icons can be given as a literal `icon = ""` or, to avoid pasting
@@ -30,13 +30,13 @@ icon_font_size  = 19
 # "$foreground", "$dim", "$mid", "$background" — resolved from [theme] below,
 # so the theme switcher only has to rewrite that section.
 [theme]
-name       = "Synthwave"         # written by the theme switcher
-accent     = "#ff2a85"           # icons / primary accent
-highlight  = "#00d4ff"           # labels / secondary accent
-foreground = "#e0d0f0"
-dim        = "#9a80aa"           # muted text
-mid        = "#00d4ff"           # secondary accent (nvim statusline)
-background = "#100018AA"         # bar background
+name       = "Neon"              # written by the theme switcher
+accent     = "#FF2E97"           # icons / primary accent
+highlight  = "#00F0FF"           # labels / secondary accent
+foreground = "#F5E6FF"
+dim        = "#7A5C99"           # muted text
+mid        = "#FFD23F"           # secondary accent (nvim statusline)
+background = "#0B0418AA"         # bar background
 
 # Script launcher (trigger with `kshell trigger script_launcher_toggle`)
 [script_launcher]
@@ -148,385 +148,189 @@ opacity = 0.7
 blur    = 40
 
 [[theme_launcher.themes]]
-name       = "Synthwave"
-kitty      = "synthwave.conf"
-nvim       = "synthwave"
-wallpaper  = "~/dotfiles/wallpapers/synthwave.jpg"
-live_wallpaper = "~/dotfiles/live-wallpapers/synthwave-city-moewalls-com.mp4"
-accent     = "#ff2a85"
-highlight  = "#00d4ff"
-foreground = "#e0d0f0"
-dim        = "#9a80aa"
-mid        = "#00d4ff"
-background = "#100018AA"
+# Iron Man holographic: arc-reactor cyan on near-black blue, gold readouts, red
+# for failures. The wallpaper is a Metal shader — no video file, drawn live.
+name           = "Stark"
+kitty          = "stark.conf"
+nvim           = "stark"
+claude         = "stark"
+wallpaper      = "~/dotfiles/wallpapers/stark.png"
+shader         = "stark"
+accent         = "#37D8FF"
+highlight      = "#E6F6FF"
+foreground     = "#CFE9F7"
+dim            = "#4A6B7C"
+mid            = "#FF4D3D"
+background     = "#05090FAA"
 
 [[theme_launcher.themes]]
-name       = "Everforest"
-kitty      = "everforest.conf"
-nvim       = "everforest"
-wallpaper  = "~/dotfiles/wallpapers/everforest.png"
-accent     = "#83c092"
-highlight  = "#7fbbb3"
-foreground = "#d3c6aa"
-dim        = "#859289"
-mid        = "#7fbbb3"
-background = "#2d353bAA"
+# Arcane: violet spellglow on an indigo night, rose highlights, spectral cyan
+# sparks. The wallpaper is a live astrolabe sigil (an lwp Metal shader); the
+# shell gets particles — sparks trail the pointer, menus open in a burst.
+name           = "Arcane"
+kitty          = "arcane.conf"
+nvim           = "arcane"
+claude         = "arcane"
+wallpaper      = "~/dotfiles/wallpapers/arcane.png"
+shader         = "arcane"
+accent         = "#B56CFF"
+highlight      = "#FF7AD9"
+foreground     = "#ECDFFF"
+dim            = "#7D6A9E"
+mid            = "#7DF0FF"
+background     = "#0D0716AA"
 
 [[theme_launcher.themes]]
-name       = "Rose Pine"
-kitty      = "rose-pine.conf"
-nvim       = "rose-pine"
-accent     = "#ebbcba"
-highlight  = "#c4a7e7"
-foreground = "#e0def4"
-dim        = "#6e6a86"
-mid        = "#c4a7e7"
-background = "#191724AA"
-wallpaper  = "~/dotfiles/wallpapers/rose-pine.jpg"
+# Neon: a synthwave city at night. Hot magenta and electric cyan on purple-black,
+# sunset yellow. The wallpaper is a live lwp shader (striped sun, skyline, grid
+# floor, VHS tracking); the shell gets neon tubes and tape glitches.
+name           = "Neon"
+kitty          = "neon.conf"
+nvim           = "neon"
+claude         = "neon"
+wallpaper      = "~/dotfiles/wallpapers/neon.png"
+shader         = "neon"
+accent         = "#FF2E97"
+highlight      = "#00F0FF"
+foreground     = "#F5E6FF"
+dim            = "#7A5C99"
+mid            = "#FFD23F"
+background     = "#0B0418AA"
 
 [[theme_launcher.themes]]
-name       = "Catppuccin"
-kitty      = "catppuccin.conf"
-nvim       = "catppuccin"
-accent     = "#cba6f7"
-highlight  = "#89b4fa"
-foreground = "#cdd6f4"
-dim        = "#7f849c"
-mid        = "#89b4fa"
-background = "#1e1e2eAA"
-wallpaper  = "~/dotfiles/wallpapers/catppuccin.jpg"
+# Eclipse: the sky at totality. The sun's gold and moonlit silver on midnight,
+# the corona's ember. The wallpaper is Solar Slate (lwp's `eclipse` shader: the
+# panels' slate glass hung in the sky round a crescent sun, washed gold as rings
+# of sunlight roll out across them; the old one is `eclipse-classic`); panels
+# have a crescent bitten out and wax open behind a sliding moon, the frame is
+# starlit, and the pointer sheds star dust.
+name           = "Eclipse"
+kitty          = "eclipse.conf"
+nvim           = "eclipse"
+claude         = "eclipse"
+wallpaper      = "~/dotfiles/wallpapers/eclipse.png"
+shader         = "eclipse"
+accent         = "#E9C46A"
+highlight      = "#C8D3F5"
+foreground     = "#E6E9F5"
+dim            = "#6A7193"
+mid            = "#FF9E5E"
+background     = "#070A18AA"
 
 [[theme_launcher.themes]]
-name       = "Monochrome"
-kitty      = "bi.conf"
-nvim       = "mono"
-wallpaper  = "~/dotfiles/wallpapers/monochrome.jpg"
-accent     = "#d0d0d0"
-highlight  = "#808080"
-foreground = "#e0e0e0"
-dim        = "#606060"
-mid        = "#a0a0a0"
-background = "#1a1a1a55"           # extra glassy: barely-there grey
-opacity    = 0.45                  # extra glassy: kitty opacity
-blur       = 64                    # extra glassy: kitty blur
-[[theme_launcher.themes]]
-name       = "Tokyo Night"
-kitty      = "tokyo-night.conf"
-nvim       = "tokyo-night"
-wallpaper  = "~/dotfiles/wallpapers/tokyo-night.jpg"
-accent     = "#7aa2f7"
-highlight  = "#bb9af7"
-foreground = "#c0caf5"
-dim        = "#565f89"
-mid        = "#7dcfff"
-background = "#1a1b26AA"
+# Abyss: the deep sea, lit only by what lives there. Bioluminescent teal and
+# jellyfish violet on black water, plankton green. The wallpaper is a live
+# deep (an lwp shader: light shafts, jellyfish, caustics); panels rise from
+# the deep with rippling edges and sink into bubbles, and the pointer trails
+# bubbles.
+name           = "Abyss"
+kitty          = "abyss.conf"
+nvim           = "abyss"
+claude         = "abyss"
+wallpaper      = "~/dotfiles/wallpapers/abyss.png"
+shader         = "abyss"
+accent         = "#2EE6D6"
+highlight      = "#8C7BFF"
+foreground     = "#D2F4F1"
+dim            = "#3F6E7A"
+mid            = "#5CFFB8"
+background     = "#020C14AA"
 
 [[theme_launcher.themes]]
-name       = "Gruvbox"
-kitty      = "gruvbox.conf"
-nvim       = "gruvbox"
-wallpaper  = "~/dotfiles/wallpapers/gruvbox.jpg"
-accent     = "#fabd2f"
-highlight  = "#83a598"
-foreground = "#ebdbb2"
-dim        = "#928374"
-mid        = "#8ec07c"
-background = "#282828AA"
+# Forge: a smithy at night. Molten orange and white-gold on soot, ember red.
+# The wallpaper is a live forge (lwp's `forge` shader: a lava river crusting
+# over and cracking open, a caldera glowing on the skyline, sparks and ash);
+# panels are hammered out of a white-hot slab and melt away, the frame glows
+# like coals with a pour running round it, and the pointer throws sparks.
+name           = "Forge"
+kitty          = "forge.conf"
+nvim           = "forge"
+claude         = "forge"
+wallpaper      = "~/dotfiles/wallpapers/forge.png"
+shader         = "forge"
+accent         = "#FF7A1A"
+highlight      = "#FFD27A"
+foreground     = "#F6E7D8"
+dim            = "#7D6152"
+mid            = "#FF3B2F"
+background     = "#120A07AA"
 
 [[theme_launcher.themes]]
-name       = "Nord"
-kitty      = "nord.conf"
-nvim       = "nord"
-wallpaper  = "~/dotfiles/wallpapers/nord.jpg"
-accent     = "#88c0d0"
-highlight  = "#81a1c1"
-foreground = "#d8dee9"
-dim        = "#4c566a"
-mid        = "#88c0d0"
-background = "#2e3440AA"
+# Frost: the polar night under the aurora. Glacier blue and starlight, the
+# aurora's green and its pink fringe. The wallpaper is a live arctic night
+# (lwp's `frost` shader: aurora curtains over icy peaks, a frozen lake holding
+# their light, snow); panels freeze over from a corner and shatter, frost
+# ferns grow in the frame's corners, and the pointer trails glitter.
+name           = "Frost"
+kitty          = "frost.conf"
+nvim           = "frost"
+claude         = "frost"
+wallpaper      = "~/dotfiles/wallpapers/frost.png"
+shader         = "frost"
+accent         = "#A6E1FF"
+highlight      = "#74F7B5"
+foreground     = "#E6F4FF"
+dim            = "#5A7590"
+mid            = "#FF79C6"
+background     = "#050B14AA"
 
 [[theme_launcher.themes]]
-name       = "Kanagawa"
-kitty      = "kanagawa.conf"
-nvim       = "kanagawa"
-wallpaper  = "~/dotfiles/wallpapers/kanagawa.jpg"
-accent     = "#7e9cd8"
-highlight  = "#98bb6c"
-foreground = "#dcd7ba"
-dim        = "#727169"
-mid        = "#7aa89f"
-background = "#1f1f28AA"
+# Phosphor: a green-screen terminal. P1 phosphor and its pale afterglow on a
+# black tube, a warning lamp's amber. The wallpaper is a live machine room
+# (lwp's `phosphor` shader: a curved, scanlined tube showing a vector
+# landscape, an oscilloscope, a radar sweep and streaming hex); panels print
+# a raster line at a time and clear back to a cursor, the frame streams hex
+# dumps, and the pointer leaves glyphs.
+name           = "Phosphor"
+kitty          = "phosphor.conf"
+nvim           = "phosphor"
+claude         = "phosphor"
+wallpaper      = "~/dotfiles/wallpapers/phosphor.png"
+shader         = "phosphor"
+accent         = "#39FF7A"
+highlight      = "#C8FFD8"
+foreground     = "#B4F5C6"
+dim            = "#2E6B44"
+mid            = "#FFB000"
+background     = "#010A04AA"
 
 [[theme_launcher.themes]]
-name       = "Dracula"
-kitty      = "dracula.conf"
-nvim       = "dracula"
-wallpaper  = "~/dotfiles/wallpapers/dracula.jpg"
-accent     = "#bd93f9"
-highlight  = "#ff79c6"
-foreground = "#f8f8f2"
-dim        = "#6272a4"
-mid        = "#8be9fd"
-background = "#282a36AA"
+# Sakura: a garden at dusk in blossom season. Petal pink and lantern gold on
+# plum, wisteria. The wallpaper is a live night garden (lwp's `sakura`
+# shader: a great moon, a cherry tree in full bloom, petals on the wind, a
+# pond with lanterns drifting on it, fireflies); panels unroll like hanging
+# scrolls, flowering branches climb the frame, and the pointer sheds petals.
+name           = "Sakura"
+kitty          = "sakura.conf"
+nvim           = "sakura"
+claude         = "sakura"
+wallpaper      = "~/dotfiles/wallpapers/sakura.png"
+shader         = "sakura"
+accent         = "#FF8FB8"
+highlight      = "#FFCB7A"
+foreground     = "#FBEFF4"
+dim            = "#8C6B80"
+mid            = "#A98BFF"
+background     = "#140A12AA"
 
 [[theme_launcher.themes]]
-name       = "One Dark"
-kitty      = "one-dark.conf"
-nvim       = "one-dark"
-wallpaper  = "~/dotfiles/wallpapers/one-dark.jpg"
-accent     = "#61afef"
-highlight  = "#98c379"
-foreground = "#abb2bf"
-dim        = "#5c6370"
-mid        = "#56b6c2"
-background = "#282c34AA"
-
-[[theme_launcher.themes]]
-name           = "Amber"
-kitty          = "amber-amethyst.conf"
-nvim           = "amber"
-wallpaper      = "~/dotfiles/wallpapers/amber.jpg"
-accent         = "#fbbf24"
-highlight      = "#a855f7"
-foreground     = "#e2e8f0"
-dim            = "#8880a0"
-mid            = "#a855f7"
-background     = "#1e1a2eAA"
-
-[[theme_launcher.themes]]
-name           = "Amethyst Lagoon"
-kitty          = "amethyst-lagoon.conf"
-nvim           = "amethyst-lagoon"
-wallpaper      = "~/dotfiles/wallpapers/amethyst-lagoon.jpg"
-accent         = "#a78bfa"
-highlight      = "#b8a4f0"
-foreground     = "#e8e0f0"
-dim            = "#8a80a0"
-mid            = "#b8a4f0"
-background     = "#120e1aAA"
-
-[[theme_launcher.themes]]
-name           = "Blue Lagoon"
-kitty          = "blue-lagoon.conf"
-nvim           = "blue-lagoon"
-wallpaper      = "~/dotfiles/wallpapers/blue-lagoon.jpg"
-accent         = "#6ba3ff"
-highlight      = "#7ecfd4"
-foreground     = "#e8f0f8"
-dim            = "#8ba0b0"
-mid            = "#7ecfd4"
-background     = "#0e1419AA"
-
-[[theme_launcher.themes]]
-name           = "Cherry Blossom"
-kitty          = "cherry-blossom.conf"
-nvim           = "cherry-blossom"
-wallpaper      = "~/dotfiles/wallpapers/cherryblossom.jpg"
-accent         = "#f8a5c2"
-highlight      = "#c3aedb"
-foreground     = "#f5e6e8"
-dim            = "#a88a92"
-mid            = "#c3aedb"
-background     = "#1c1116AA"
-
-[[theme_launcher.themes]]
-name           = "Glow"
-kitty          = "glow.conf"
-nvim           = "glow"
-wallpaper      = "~/dotfiles/wallpapers/glow.jpg"
-live_wallpaper = "~/dotfiles/live-wallpapers/glow.mp4"
-accent         = "#8a8ff8"
-highlight      = "#8aa4f0"
-foreground     = "#e6e8f4"
-dim            = "#868aa4"
-mid            = "#8aa4f0"
-background     = "#0c0e18AA"
-
-[[theme_launcher.themes]]
-name           = "Night Lagoon"
-kitty          = "night-lagoon.conf"
-nvim           = "night-lagoon"
-wallpaper      = "~/dotfiles/wallpapers/night-lagoon.jpg"
-live_wallpaper = "~/dotfiles/live-wallpapers/night-lagoon.mp4"
-accent         = "#8c6ad8"
-highlight      = "#b098e8"
-foreground     = "#e4def0"
-dim            = "#7a7490"
-mid            = "#b098e8"
-background     = "#0a0812AA"
-
-[[theme_launcher.themes]]
-name           = "Sunset"
-kitty          = "sunset.conf"
-nvim           = "sunset"
-wallpaper      = "~/dotfiles/wallpapers/sunset_static.png"
-live_wallpaper = "~/dotfiles/live-wallpapers/sunset.mp4"
-accent         = "#6ba3ff"
-highlight      = "#f5c842"
-foreground     = "#e8f0f8"
-dim            = "#8ba0b0"
-mid            = "#f5c842"
-background     = "#0e1419AA"
-
-[[theme_launcher.themes]]
-name           = "Ristretto"
-kitty          = "ristretto.conf"
-nvim           = "ristretto"
-wallpaper      = "~/dotfiles/wallpapers/ristretto.jpg"
-accent         = "#f38d70"
-highlight      = "#a8a9eb"
-foreground     = "#e6d9db"
-dim            = "#72696a"
-mid            = "#a8a9eb"
-background     = "#2c2525AA"
-
-[[theme_launcher.themes]]
-name           = "Osaka Jade"
-kitty          = "osaka-jade.conf"
-nvim           = "osaka-jade"
-wallpaper      = "~/dotfiles/wallpapers/osaka-jade.jpg"
-accent         = "#509475"
-highlight      = "#2dd5b7"
-foreground     = "#c1c497"
-dim            = "#53685b"
-mid            = "#2dd5b7"
-background     = "#111c18AA"
-
-[[theme_launcher.themes]]
-name           = "Ethereal"
-kitty          = "ethereal.conf"
-nvim           = "ethereal"
-wallpaper      = "~/dotfiles/wallpapers/ethereal.jpg"
-accent         = "#7d82d9"
-highlight      = "#eb8b54"
-foreground     = "#ffcead"
-dim            = "#6d7db6"
-mid            = "#eb8b54"
-background     = "#060b1eAA"
-
-[[theme_launcher.themes]]
-name           = "Lumon"
-kitty          = "lumon.conf"
-nvim           = "lumon"
-wallpaper      = "~/dotfiles/wallpapers/lumon.jpg"
-accent         = "#8bc9eb"
-highlight      = "#6fb8e3"
-foreground     = "#d6e2ee"
-dim            = "#304860"
-mid            = "#6fb8e3"
-background     = "#16242dAA"
-
-[[theme_launcher.themes]]
-name           = "Matte Black"
-kitty          = "matte-black.conf"
-nvim           = "matte-black"
-wallpaper      = "~/dotfiles/wallpapers/matte-black.jpg"
-accent         = "#e68e0d"
-highlight      = "#ffc107"
-foreground     = "#bebebe"
-dim            = "#555555"
-mid            = "#ffc107"
-background     = "#121212AA"
-
-[[theme_launcher.themes]]
-name           = "Hackerman"
-kitty          = "hackerman.conf"
-nvim           = "hackerman"
-wallpaper      = "~/dotfiles/wallpapers/hackerman.jpg"
-accent         = "#82fb9c"
-highlight      = "#7cf8f7"
-foreground     = "#ddf7ff"
-dim            = "#2d3450"
-mid            = "#7cf8f7"
-background     = "#0b0c16AA"
-
-[[theme_launcher.themes]]
-name           = "Last Horizon"
-kitty          = "last-horizon.conf"
-nvim           = "last-horizon"
-wallpaper      = "~/dotfiles/wallpapers/last-horizon.jpg"
-accent         = "#b59790"
-highlight      = "#c4d8e2"
-foreground     = "#fafcfb"
-dim            = "#584e51"
-mid            = "#a5a0b6"
-background     = "#0c0b0cAA"
-
-[[theme_launcher.themes]]
-name           = "Vantablack"
-kitty          = "vantablack.conf"
-nvim           = "vantablack"
-wallpaper      = "~/dotfiles/wallpapers/vantablack.jpg"
-accent         = "#8d8d8d"
-highlight      = "#cecece"
-foreground     = "#ffffff"
-dim            = "#7a7a7a"
-mid            = "#b0b0b0"
-background     = "#000000AA"
-
-[[theme_launcher.themes]]
-name           = "Catppuccin Latte"
-kitty          = "catppuccin-latte.conf"
-nvim           = "catppuccin-latte"
-wallpaper      = "~/dotfiles/wallpapers/catppuccin-latte.jpg"
-accent         = "#1e66f5"
-highlight      = "#8839ef"
-foreground     = "#4c4f69"
-dim            = "#9ca0b0"
-mid            = "#179299"
-background     = "#eff1f5AA"
-
-[[theme_launcher.themes]]
-name           = "Rose Pine Dawn"
-kitty          = "rose-pine-dawn.conf"
-nvim           = "rose-pine-dawn"
-wallpaper      = "~/dotfiles/wallpapers/rose-pine-dawn.jpg"
-accent         = "#d7827e"
-highlight      = "#907aa9"
-foreground     = "#575279"
-dim            = "#9893a5"
-mid            = "#286983"
-background     = "#faf4edAA"
-
-[[theme_launcher.themes]]
-name           = "Flexoki Light"
-kitty          = "flexoki-light.conf"
-nvim           = "flexoki-light"
-wallpaper      = "~/dotfiles/wallpapers/flexoki-light.jpg"
-accent         = "#205ea6"
-highlight      = "#ce5d97"
-foreground     = "#100f0f"
-dim            = "#b7b5ac"
-mid            = "#3aa99f"
-background     = "#fffcf0AA"
-
-[[theme_launcher.themes]]
-name           = "Lupine"
-kitty          = "lupine.conf"
-nvim           = "lupine"
-wallpaper      = "~/dotfiles/wallpapers/lupine.jpg"
-accent         = "#3264eb"
-highlight      = "#8a4ad7"
-foreground     = "#212121"
-dim            = "#9e9e9e"
-mid            = "#0c67de"
-background     = "#fafafaAA"
-
-[[theme_launcher.themes]]
-name           = "Monochrome Light"
-kitty          = "monochrome-light.conf"
-nvim           = "monochrome-light"
-wallpaper      = "~/dotfiles/wallpapers/monochrome-light.jpg"
-accent         = "#6e6e6e"
-highlight      = "#2a2a2a"
-foreground     = "#000000"
-dim            = "#808080"
-mid            = "#3a3a3a"
-background     = "#ffffffAA"
-
-
-
-
+# Tempest: a thunderstorm over a black sea. Storm blue, the white-violet of
+# a flash, bolt yellow. The wallpaper is a live storm (lwp's `tempest`
+# shader: clouds lit from inside, forking lightning, rain in sheets, a heaving
+# sea and a lighthouse); panels are struck in by lightning and discharge back
+# up, current crawls round the frame, and the pointer crackles.
+name           = "Tempest"
+kitty          = "tempest.conf"
+nvim           = "tempest"
+claude         = "tempest"
+wallpaper      = "~/dotfiles/wallpapers/tempest.png"
+shader         = "tempest"
+accent         = "#8FA3FF"
+highlight      = "#E6EBFF"
+foreground     = "#E1E8F5"
+dim            = "#56617A"
+mid            = "#FFE45C"
+background     = "#070910AA"
 
 # The line drawn inside the screen edges — the bar's glass carried around the
 # screen, in the same style as the media centre's surface. It stops at the bar

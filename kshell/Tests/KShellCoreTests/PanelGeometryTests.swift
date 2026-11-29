@@ -141,4 +141,95 @@ final class PanelGeometryTests: XCTestCase {
         XCTAssertTrue(dips)
         XCTAssertFalse(path.contains(CGPoint(x: 2, y: 298)), "free corners are rounded")
     }
+
+    /// Forge's free corners are cut in two steps; the attached side keeps
+    /// square corners and the near edge stays straight.
+    func testSteppedCorners() {
+        let rect = CGRect(x: 0, y: 0, width: 400, height: 300)
+        let floating = PanelGeometry.path(in: rect, style: PanelStyle(filletRadius: 0, attachment: .none, step: 10))
+        XCTAssertFalse(floating.contains(CGPoint(x: 2, y: 2)), "the corner's outer step is cut")
+        XCTAssertFalse(floating.contains(CGPoint(x: 7, y: 2)), "and its inner step")
+        XCTAssertTrue(floating.contains(CGPoint(x: 7, y: 7)), "the step's inside corner is solid")
+        XCTAssertFalse(floating.contains(CGPoint(x: 398, y: 298)))
+        let attached = PanelGeometry.path(in: rect, style: PanelStyle(filletRadius: 0, attachment: .bottom, step: 10))
+        XCTAssertTrue(attached.contains(CGPoint(x: 1, y: 1)), "attached corners stay square")
+        XCTAssertFalse(attached.contains(CGPoint(x: 2, y: 298)), "free corners are stepped")
+    }
+
+    /// Melting, Forge's far edge slumps into the panel but never past it.
+    func testMoltenEdge() {
+        let rect = CGRect(x: 0, y: 0, width: 400, height: 300)
+        let path = PanelGeometry.path(in: rect, style: PanelStyle(filletRadius: 0, attachment: .bottom, step: 10,
+                                                                   molten: 40, moltenPhase: 1))
+        XCTAssertLessThanOrEqual(path.boundingBox.maxY, 300.5)
+        XCTAssertTrue(path.contains(CGPoint(x: 200, y: 2)), "the near edge holds")
+        let slumped = stride(from: 40.0, through: 360.0, by: 4).contains { !path.contains(CGPoint(x: $0, y: 280)) }
+        XCTAssertTrue(slumped, "somewhere along the far edge it has run")
+    }
+
+    /// Frost's free corners are faceted.
+    func testFacetedCorners() {
+        let rect = CGRect(x: 0, y: 0, width: 400, height: 300)
+        let path = PanelGeometry.path(in: rect, style: PanelStyle(filletRadius: 0, attachment: .none, facet: 18))
+        XCTAssertFalse(path.contains(CGPoint(x: 2, y: 2)))
+        XCTAssertFalse(path.contains(CGPoint(x: 398, y: 298)))
+        XCTAssertTrue(path.contains(CGPoint(x: 12, y: 12)))
+        XCTAssertTrue(path.contains(CGPoint(x: 200, y: 150)))
+    }
+
+    /// Freezing, only what the ice has reached from the big corner is there.
+    func testFreezeFront() {
+        let rect = CGRect(x: 0, y: 0, width: 400, height: 300)
+        let style = PanelStyle(filletRadius: 0, attachment: .none, facet: 18, freeze: 0.3)
+        let path = PanelGeometry.path(in: rect, style: style)
+        // a floating panel's big corner is its top leading one
+        XCTAssertTrue(path.contains(CGPoint(x: 40, y: 260)), "near the seed it has frozen")
+        XCTAssertFalse(path.contains(CGPoint(x: 380, y: 20)), "the far corner hasn't yet")
+        XCTAssertTrue(PanelGeometry.path(in: rect, style: PanelStyle(filletRadius: 0, freeze: 0)).isEmpty)
+    }
+
+    /// Shattering opens gaps along the cracks; the pieces between stay.
+    func testShatter() {
+        let rect = CGRect(x: 0, y: 0, width: 400, height: 300)
+        let path = PanelGeometry.path(in: rect, style: PanelStyle(filletRadius: 0, shatter: 0.5))
+        let solid = stride(from: 10.0, through: 390.0, by: 10).filter { path.contains(CGPoint(x: $0, y: 30)) }.count
+        XCTAssertGreaterThan(solid, 10, "most of the panel is still there")
+        // the impact point, where every crack starts, is a gap
+        XCTAssertFalse(path.contains(CGPoint(x: 248, y: 174)))
+        XCTAssertTrue(PanelGeometry.path(in: rect, style: PanelStyle(filletRadius: 0, shatter: 1)).isEmpty)
+    }
+
+    /// Phosphor's free edges bow out to touch the rectangle at their middles
+    /// and come in at the corners.
+    func testBulgingTube() {
+        let rect = CGRect(x: 0, y: 0, width: 400, height: 300)
+        let path = PanelGeometry.path(in: rect, style: PanelStyle(radius: 12, filletRadius: 0, attachment: .none, bulge: 6))
+        let box = path.boundingBox
+        XCTAssertEqual(box.maxY, 300, accuracy: 0.5)
+        XCTAssertEqual(box.minX, 0, accuracy: 0.5)
+        XCTAssertTrue(path.contains(CGPoint(x: 200, y: 298)), "the far edge's middle reaches the edge")
+        XCTAssertFalse(path.contains(CGPoint(x: 30, y: 298)), "but not near its ends")
+        XCTAssertFalse(path.contains(CGPoint(x: 3, y: 3)))
+    }
+
+    /// Sakura's far edge has a petal's cleft in its middle.
+    func testPetalCleft() {
+        let rect = CGRect(x: 0, y: 0, width: 400, height: 300)
+        let path = PanelGeometry.path(in: rect, style: PanelStyle(radius: 20, filletRadius: 0, attachment: .bottom, petal: 8))
+        XCTAssertFalse(path.contains(CGPoint(x: 200, y: 296)), "the cleft")
+        XCTAssertTrue(path.contains(CGPoint(x: 120, y: 298)), "the edge either side")
+        XCTAssertTrue(path.contains(CGPoint(x: 1, y: 1)))
+    }
+
+    /// Tempest's far edge is fractured by a bolt toward its big corner.
+    func testBoltFracture() {
+        let rect = CGRect(x: 0, y: 0, width: 400, height: 300)
+        let path = PanelGeometry.path(in: rect, style: PanelStyle(filletRadius: 0, attachment: .none, bolt: 10))
+        let along = stride(from: 64.0, through: 150.0, by: 2)
+        XCTAssertTrue(along.contains { !path.contains(CGPoint(x: $0, y: 296)) }, "the bolt bites the leading side")
+        XCTAssertTrue(path.contains(CGPoint(x: 320, y: 298)), "the trailing side is whole")
+        let hanging = PanelGeometry.path(in: rect, style: PanelStyle(filletRadius: 0, attachment: .top, bolt: 10))
+        XCTAssertTrue(stride(from: 240.0, through: 330.0, by: 2).contains { !hanging.contains(CGPoint(x: $0, y: 4)) },
+                      "hanging from the top, it moves to the other end of the far edge")
+    }
 }

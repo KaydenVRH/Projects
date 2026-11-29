@@ -58,6 +58,31 @@ public struct BarView: View {
                         AbyssBarTrim()
                             .frame(height: viewModel.appearance.height)
                             .allowsHitTesting(false)
+                    } else if Forge.isForge(viewModel.theme) {
+                        // Forge: a seam of hot metal, a pour along it, embers.
+                        ForgeBarTrim()
+                            .frame(height: viewModel.appearance.height)
+                            .allowsHitTesting(false)
+                    } else if Frost.isFrost(viewModel.theme) {
+                        // Frost: rime along the foot, a glint, glitter rising.
+                        FrostBarTrim()
+                            .frame(height: viewModel.appearance.height)
+                            .allowsHitTesting(false)
+                    } else if Phosphor.isPhosphor(viewModel.theme) {
+                        // Phosphor: a glowing baseline, a refresh sweep, a cursor.
+                        PhosphorBarTrim()
+                            .frame(height: 4)
+                            .allowsHitTesting(false)
+                    } else if Sakura.isSakura(viewModel.theme) {
+                        // Sakura: a gold hairline with blossoms, petals dropping.
+                        SakuraBarTrim()
+                            .frame(height: viewModel.appearance.height)
+                            .allowsHitTesting(false)
+                    } else if Tempest.isTempest(viewModel.theme) {
+                        // Tempest: current along the foot, sparking.
+                        TempestBarTrim()
+                            .frame(height: 6)
+                            .allowsHitTesting(false)
                     }
                 }
         }

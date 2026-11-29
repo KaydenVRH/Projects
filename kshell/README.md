@@ -357,6 +357,86 @@ especially). `Surfaces/Motion.swift` is the one place they are tuned:
     grid floor, and VHS tracking.
   - As with the others, nothing animates on a screen-sized layer. Idle GPU
     measured about 50% with Neon, against about 65% with Arcane.
+- **Eclipse** and **Abyss** (`Surfaces/Eclipse.swift`, `Surfaces/Abyss.swift`)
+  are the fourth and fifth: the sky at totality, and the deep sea.
+- **Forge, Frost, Phosphor, Sakura and Tempest** are the newest five, each a
+  whole look of its own — `Surfaces/<Name>.swift` for the theme and its kit,
+  `Surfaces/<Name>Motion.swift` for how its panels come and go — turned on by
+  the theme's name or `effects = "<name>"`. Each one has its own panel outline
+  (a `PanelStyle` field, shared by the glass, the mask and the chrome), its own
+  open and close timeline, menu chrome, frame, bar trim, pointer trail, switch
+  animation, header, armed row, icon, toggle, pill, key hints, empty state,
+  music cover and play button, theme-picker row, and an lwp wallpaper shader of
+  the same name.
+  - **Forge** — a smithy at night: molten orange and white-gold on soot.
+    - *Panels* have free corners cut in two steps like a machined plate
+      (`PanelStyle.step`). They are hammered out of a white-hot slab: it swells
+      in and takes two blows, squashing flat, ringing a shock out and throwing
+      a spray of sparks and slag off its edges each time, and cools from white
+      through gold to its colours. Closing, it heats again, its top edge slumps
+      molten (`PanelStyle.molten`) and it sinks into a spreading pool with
+      embers lifting off.
+    - *Menus* glow at the rim like fresh metal, riveted at the corners, coals
+      along the foot and heat rising through them; the header's title comes
+      out of the fire white-hot and cools.
+    - *Switching to it* splits the screen with a molten crack that widens and
+      erupts in a fountain of sparks. *The frame* glows like a bed of coals and
+      a pour runs up both sides from the bottom; *the pointer* throws sparks
+      that fall.
+  - **Frost** — the polar night: glacier blue and starlight, the aurora's green
+    and pink.
+    - *Panels* have faceted corners like a cut gem (`PanelStyle.facet`). They
+      freeze into being: a spiky front of ice grows out of the big corner
+      (`PanelStyle.freeze`), glitter along it, and a glint crosses the pane.
+      Closing, they crack from a point, the cracks flash out to the edges and
+      open into gaps (`PanelStyle.shatter`) as the shards drop and tumble away.
+    - *Menus* have frost ferns grown into their far corners, an aurora ribbon
+      along the top and snow sifting through; the header's title freezes in
+      from its corner under a rippling aurora.
+    - *Switching to it* freezes the screen in from every edge with frost
+      dendrites while the aurora unrolls across the top. *The frame* has ferns
+      in its corners and snow behind the windows; *the pointer* trails glitter
+      and snowflakes.
+  - **Phosphor** — a green-screen terminal: P1 green, its pale afterglow, a
+    warning lamp's amber.
+    - *Panels* have the bulging glass of a picture tube (`PanelStyle.bulge`).
+      They print onto the screen a raster line at a time from the edge they
+      hang from, a scan head on the newest line, then degauss with a shudder.
+      Closing, they clear line by line back to the edge and leave a cursor
+      that blinks twice and goes out.
+    - *Menus* wear scanlines, a vignette and a rolling refresh bar, and flicker
+      as they switch on; titles are typed after a `>` prompt; the armed row is
+      inverse video; toggles read `[ON ]` and `[OFF]`.
+    - *Switching to it* boots the machine: a boot log types itself out, the
+      tube degausses and flashes. *The frame* is a bezel with hex dumps
+      scrolling up behind the windows; *the pointer* leaves glyphs.
+  - **Sakura** — a garden at dusk in blossom season: petal pink, lantern gold,
+    wisteria.
+    - *Panels* are generously rounded with a petal's cleft in the far edge
+      (`PanelStyle.petal`). They unroll like hanging scrolls: two gilt rollers
+      part from the middle and the picture opens between them, shaking petals
+      loose. Closing, the rollers roll it up again and a gust carries the
+      petals off.
+    - *Menus* are lit as if by a lantern below, petals drifting across; the
+      header sits on a gilt crest with a blossom turning behind it, a brush
+      stroke under its serif title; the armed row has a blossom opening at its
+      corner; status words are stamped like seals.
+    - *Switching to it* brings a full moon up behind a flowering branch and a
+      gust of petals across every display. *The frame* grows flowering branches
+      up from its lower corners; *the pointer* sheds petals.
+  - **Tempest** — a thunderstorm over a black sea: storm blue, the flash, bolt
+    yellow.
+    - *Panels* have a lightning fracture cut into their far edge
+      (`PanelStyle.bolt`). They are struck in: a bolt comes down onto the spot,
+      the flash leaves the panel there, flickering, its edges crackling.
+      Closing, the charge builds, arcs climb its edges, and it flickers out as
+      the bolt goes back up.
+    - *Menus* hum with charge and crawl with arcs every few seconds, rain
+      running down behind; titles flicker like a failing light over a line of
+      current.
+    - *Switching to it* brings the storm in: a downpour and two great strikes
+      with full-screen flashes. *The frame* crawls with current and the sky
+      behind the windows flashes; *the pointer* crackles.
 - **Reduce motion** in macOS's Accessibility settings is respected: panels then
   appear in place.
 
@@ -508,36 +588,24 @@ itself, and the desktop wallpaper.
   `opacity`/`blur` fall back to the `[theme_launcher]` values, so switching away
   from a glassy theme restores the default.
 
-  Shipped in the example config: **Synthwave**, **Everforest**, **Rose Pine**,
-  **Catppuccin**, **Monochrome**, **Tokyo Night**, **Gruvbox**, **Nord**,
-  **Kanagawa**, **Dracula**, **One Dark**, plus the customs **Amber**,
-  **Amethyst Lagoon**, **Blue Lagoon**, **Cherry Blossom**, **Glow**,
-  **Night Lagoon**, **Sunset** and the community set **Ristretto**,
-  **Osaka Jade**, **Ethereal**, **Lumon**, **Matte Black**, **Hackerman**,
-  **Last Horizon**, **Vantablack**, and the light set **Catppuccin Latte**,
-  **Rose Pine Dawn**, **Flexoki Light**, **Lupine**, **Monochrome Light** — each
-  with a kitty theme (`~/.config/kitty/<name>.conf`), an nvim colorscheme
-  (`~/.config/nvim/colors/<name>.lua`) and a wallpaper in
-  `~/dotfiles/wallpapers/`. Adding another is just another
-  `[[theme_launcher.themes]]` block plus those three files.
-
-  The light themes get their light wallpapers from the same places as the rest —
-  Omarchy's light themes, and rose-pine's `*-dawn` illustrations — and their
-  kitty themes swap the ANSI 0/7 slots so a light background is "white" and the
-  ink is "black", the other way round from the dark set.
+  Shipped in the example config: the ten flagships — **Stark**, **Arcane**,
+  **Neon**, **Eclipse**, **Abyss**, **Forge**, **Frost**, **Phosphor**,
+  **Sakura** and **Tempest** — each with a kitty theme
+  (`~/.config/kitty/<name>.conf`), an nvim colorscheme
+  (`~/.config/nvim/colors/<name>.lua`), a Claude Code theme
+  (`~/.claude/themes/<name>.json`), a still wallpaper in
+  `~/dotfiles/wallpapers/` and a live one from lwp. Any theme without effects
+  works too: it is just another `[[theme_launcher.themes]]` block with its
+  colours and whichever of those files it has.
 
   None of the theme files set `cursor_trail` (or any other kitty behaviour like
   it): a theme carries colours and the cursor's glass, and anything the user sets
   in `kitty.conf` for themselves survives switching themes. The include sits at
   the top of that file, so a theme's settings would silently win — a theme should
   not have an opinion about a trail.
-  **Synthwave**, **Glow**, **Night Lagoon** and **Sunset** also have a
-  `live_wallpaper` video that plays over their still image.
-
-  Wallpapers are sourced from [Omarchy](https://github.com/basecamp/omarchy),
-  [tokyo-night/wallpapers](https://github.com/tokyo-night/wallpapers),
-  [rose-pine/wallpapers](https://github.com/rose-pine/wallpapers) and
-  [dracula/wallpaper](https://github.com/dracula/wallpaper).
+  The flagships' still wallpapers are frames of their own lwp shaders —
+  `lwp shader-check --builtin <name> --size 2940x1912 --out <file>.bmp`, then
+  `sips -s format png` — so the picture under the live one is the same scene.
 
 **Media centre** — a dynamic island: a 260×44 pill flush under the bar that
 grows, widening about its own centre and dropping away from the bar, into the

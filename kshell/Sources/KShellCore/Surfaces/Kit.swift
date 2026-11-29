@@ -21,6 +21,16 @@ struct KitPalette {
     let eclipse: Bool
     /// The Abyss theme: bubbles, ripples and bioluminescence.
     let abyss: Bool
+    /// The Forge theme: hot metal, rivets and sparks.
+    let forge: Bool
+    /// The Frost theme: ice, facets, snow and aurora.
+    let frost: Bool
+    /// The Phosphor theme: a green-screen terminal.
+    let phosphor: Bool
+    /// The Sakura theme: blossom, lantern light and brushwork.
+    let sakura: Bool
+    /// The Tempest theme: charge, lightning and rain.
+    let tempest: Bool
     /// The theme's second colour (rose, for Arcane).
     let highlight: Color
 
@@ -38,6 +48,11 @@ struct KitPalette {
         neon = !hud && !arcane && Neon.isNeon(theme)
         eclipse = !hud && !arcane && !neon && Eclipse.isEclipse(theme)
         abyss = !hud && !arcane && !neon && !eclipse && Abyss.isAbyss(theme)
+        forge = Forge.isForge(theme)
+        frost = Frost.isFrost(theme)
+        phosphor = Phosphor.isPhosphor(theme)
+        sakura = Sakura.isSakura(theme)
+        tempest = Tempest.isTempest(theme)
         highlight = theme.highlight?.color ?? accent
     }
 }
@@ -61,6 +76,16 @@ struct KitHeader<Trailing: View>: View {
             EclipseHeader(icon: icon, title: title, subtitle: subtitle, palette: palette, trailing: trailing)
         } else if palette.abyss {
             AbyssHeader(icon: icon, title: title, subtitle: subtitle, palette: palette, trailing: trailing)
+        } else if palette.forge {
+            ForgeHeader(icon: icon, title: title, subtitle: subtitle, palette: palette, trailing: trailing)
+        } else if palette.frost {
+            FrostHeader(icon: icon, title: title, subtitle: subtitle, palette: palette, trailing: trailing)
+        } else if palette.phosphor {
+            PhosphorHeader(icon: icon, title: title, subtitle: subtitle, palette: palette, trailing: trailing)
+        } else if palette.sakura {
+            SakuraHeader(icon: icon, title: title, subtitle: subtitle, palette: palette, trailing: trailing)
+        } else if palette.tempest {
+            TempestHeader(icon: icon, title: title, subtitle: subtitle, palette: palette, trailing: trailing)
         } else { softBody }
     }
 
@@ -377,6 +402,16 @@ struct KeyHints: View {
                 }
             }
             .lineLimit(1)
+        } else if palette.forge {
+            ForgeHints(hints: hints, palette: palette)
+        } else if palette.frost {
+            FrostHints(hints: hints, palette: palette)
+        } else if palette.phosphor {
+            PhosphorHints(hints: hints, palette: palette)
+        } else if palette.sakura {
+            SakuraHints(hints: hints, palette: palette)
+        } else if palette.tempest {
+            TempestHints(hints: hints, palette: palette)
         } else {
             softBody
         }
@@ -456,6 +491,16 @@ struct KitCard: ViewModifier {
             content.modifier(EclipseCard(selected: selected, hovered: hovered, palette: palette, highlight: highlight))
         } else if palette.abyss {
             content.modifier(AbyssCard(selected: selected, hovered: hovered, palette: palette, highlight: highlight))
+        } else if palette.forge {
+            content.modifier(ForgeCard(selected: selected, hovered: hovered, palette: palette, highlight: highlight))
+        } else if palette.frost {
+            content.modifier(FrostCard(selected: selected, hovered: hovered, palette: palette, highlight: highlight))
+        } else if palette.phosphor {
+            content.modifier(PhosphorCard(selected: selected, hovered: hovered, palette: palette, highlight: highlight))
+        } else if palette.sakura {
+            content.modifier(SakuraCard(selected: selected, hovered: hovered, palette: palette, highlight: highlight))
+        } else if palette.tempest {
+            content.modifier(TempestCard(selected: selected, hovered: hovered, palette: palette, highlight: highlight))
         } else { softBody(content) }
     }
 
@@ -632,6 +677,11 @@ struct IconBubble: View {
         if palette.hud { hudBody } else if palette.arcane { arcaneBody } else if palette.neon { neonBody }
         else if palette.eclipse { EclipseIconBubble(symbol: symbol, active: active, palette: palette, size: size) }
         else if palette.abyss { AbyssIconBubble(symbol: symbol, active: active, palette: palette, size: size) }
+        else if palette.forge { ForgeIconBubble(symbol: symbol, active: active, palette: palette, size: size) }
+        else if palette.frost { FrostIconBubble(symbol: symbol, active: active, palette: palette, size: size) }
+        else if palette.phosphor { PhosphorIconBubble(symbol: symbol, active: active, palette: palette, size: size) }
+        else if palette.sakura { SakuraIconBubble(symbol: symbol, active: active, palette: palette, size: size) }
+        else if palette.tempest { TempestIconBubble(symbol: symbol, active: active, palette: palette, size: size) }
         else { softBody }
     }
 
@@ -832,6 +882,16 @@ struct KitToggle: View {
                 }
                 .frame(width: 42, height: 22)
                 .contentShape(Capsule())
+            } else if palette.forge {
+                ForgeToggle(isOn: isOn, travelling: travelling, palette: palette)
+            } else if palette.frost {
+                FrostToggle(isOn: isOn, travelling: travelling, palette: palette)
+            } else if palette.phosphor {
+                PhosphorToggle(isOn: isOn, palette: palette)
+            } else if palette.sakura {
+                SakuraToggle(isOn: isOn, travelling: travelling, palette: palette)
+            } else if palette.tempest {
+                TempestToggle(isOn: isOn, travelling: travelling, palette: palette)
             } else {
                 ZStack(alignment: isOn ? .trailing : .leading) {
                     Capsule()
@@ -925,6 +985,16 @@ struct StatusPill: View {
                     .overlay(Capsule().stroke(palette.accent.opacity(lit ? 0.5 : 0.15), lineWidth: 0.8))
             )
             .animation(.kBouncy, value: lit)
+        } else if palette.forge {
+            ForgePill(text: text, lit: lit, palette: palette)
+        } else if palette.frost {
+            FrostPill(text: text, lit: lit, palette: palette)
+        } else if palette.phosphor {
+            PhosphorPill(text: text, lit: lit, palette: palette)
+        } else if palette.sakura {
+            SakuraPill(text: text, lit: lit, palette: palette)
+        } else if palette.tempest {
+            TempestPill(text: text, lit: lit, palette: palette)
         } else {
             softBody
         }
@@ -988,22 +1058,41 @@ struct KitEmpty: View {
                         .frame(width: 92, height: 92)
                     RisingBubbles(colours: [palette.accent, palette.highlight, .white], count: 7)
                         .frame(width: 170, height: 150)
+                } else if palette.forge {
+                    ForgeEmpty(palette: palette)
+                } else if palette.frost {
+                    FrostEmpty(palette: palette)
+                } else if palette.phosphor {
+                    PhosphorEmpty(palette: palette)
+                } else if palette.sakura {
+                    SakuraEmpty(palette: palette)
+                } else if palette.tempest {
+                    TempestEmpty(palette: palette)
                 } else {
                     Circle().fill(palette.accent.opacity(0.1)).frame(width: 84, height: 84)
                     Circle().stroke(palette.accent.opacity(0.18), lineWidth: 1).frame(width: 110, height: 110)
                 }
-                Image(systemName: icon)
-                    .font(.system(size: 30, weight: .light))
-                    .foregroundColor(palette.accent)
+                // the newer flagships' pictures carry their own subject
+                if !(palette.forge || palette.phosphor || palette.sakura || palette.tempest) {
+                    Image(systemName: icon)
+                        .font(.system(size: 30, weight: .light))
+                        .foregroundColor(palette.frost ? .white : palette.accent)
+                }
             }
             .offset(y: float ? -4 : 4)
-            Text(palette.hud || palette.neon || palette.eclipse ? title.uppercased() : title)
+            Text(palette.hud || palette.neon || palette.eclipse || palette.forge || palette.phosphor || palette.tempest
+                 ? title.uppercased() : title)
                 .font(palette.hud ? .system(size: 13, weight: .semibold, design: .monospaced)
                       : palette.neon ? .system(size: 14, weight: .black).italic()
                       : palette.eclipse ? .system(size: 13, weight: .medium, design: .serif)
                       : palette.abyss ? .system(size: 15, weight: .semibold, design: .rounded)
+                      : palette.forge ? .system(size: 15, weight: .heavy).width(.condensed)
+                      : palette.frost ? .system(size: 15, weight: .light, design: .rounded)
+                      : palette.phosphor ? .system(size: 13, weight: .bold, design: .monospaced)
+                      : palette.sakura ? .system(size: 16, design: .serif)
+                      : palette.tempest ? .system(size: 15, weight: .heavy).italic().width(.condensed)
                       : .custom(palette.font, size: 15))
-                .tracking(palette.hud ? 2 : (palette.eclipse ? 2.6 : 0))
+                .tracking(palette.hud ? 2 : (palette.eclipse || palette.frost ? 2.6 : (palette.forge ? 1.2 : 0)))
                 .foregroundColor(palette.foreground)
             Text(detail)
                 .font(.custom(palette.font, size: 11))

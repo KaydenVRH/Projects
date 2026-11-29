@@ -50,15 +50,20 @@ enum PanelTimelines {
     static let floatGap: CGFloat = 10
 
     /// Whether panels float in this theme: the themes whose panels appear
-    /// where they'll be (Stark, Arcane, Eclipse, Abyss) rest a little off the
-    /// frame, free on every side. Panels that grow out of the edge — Neon's
-    /// and the jelly — stay fastened to it.
+    /// where they'll be (Stark, Arcane, Eclipse, Abyss, Forge, Frost, Sakura,
+    /// Tempest) rest a little off the frame, free on every side. Panels that
+    /// grow out of the edge — Neon's, Phosphor's and the jelly — stay
+    /// fastened to it.
     static func floats(_ theme: Theme) -> Bool {
         Hud.isHud(theme) || Arcane.isArcane(theme) || Eclipse.isEclipse(theme) || Abyss.isAbyss(theme)
+            || Forge.isForge(theme) || Frost.isFrost(theme) || Sakura.isSakura(theme) || Tempest.isTempest(theme)
     }
 
     /// The same, for the theme that's on.
-    static var floating: Bool { Hud.active || Arcane.active || Eclipse.active || Abyss.active }
+    static var floating: Bool {
+        Hud.active || Arcane.active || Eclipse.active || Abyss.active
+            || Forge.active || Frost.active || Sakura.active || Tempest.active
+    }
 
     /// The slack the current theme's timeline will need, before it is made.
     static var slack: (out: CGFloat, side: CGFloat)? {
@@ -68,6 +73,11 @@ enum PanelTimelines {
         if Hud.active { return StarkPanelMotion.slack }
         if Eclipse.active { return EclipsePanelMotion.slack }
         if Abyss.active { return AbyssPanelMotion.slack }
+        if Forge.active { return ForgePanelMotion.slack }
+        if Frost.active { return FrostPanelMotion.slack }
+        if Phosphor.active { return PhosphorPanelMotion.slack }
+        if Sakura.active { return SakuraPanelMotion.slack }
+        if Tempest.active { return TempestPanelMotion.slack }
         return nil
     }
 
@@ -79,6 +89,11 @@ enum PanelTimelines {
         if Hud.active { return StarkPanelMotion(screen: screen) }
         if Eclipse.active { return EclipsePanelMotion(screen: screen) }
         if Abyss.active { return AbyssPanelMotion(screen: screen) }
+        if Forge.active { return ForgePanelMotion(screen: screen) }
+        if Frost.active { return FrostPanelMotion(screen: screen) }
+        if Phosphor.active { return PhosphorPanelMotion(screen: screen) }
+        if Sakura.active { return SakuraPanelMotion(screen: screen) }
+        if Tempest.active { return TempestPanelMotion(screen: screen) }
         return nil
     }
 }
