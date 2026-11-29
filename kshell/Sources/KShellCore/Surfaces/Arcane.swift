@@ -14,14 +14,9 @@ import SwiftUI
 /// them, so a screen full of sparks costs the shell almost nothing.
 public enum Arcane {
     public private(set) static var active = false
-    /// Arcane Chroma: the same magic, its colours turned through the spectrum
-    /// by where the pointer is, in step with its wallpaper (see `Chroma`).
-    public private(set) static var chroma = false
     static var violet = NSColor(red: 0.71, green: 0.42, blue: 1, alpha: 1)
     static var rose = NSColor(red: 1, green: 0.48, blue: 0.85, alpha: 1)
     static var spark = NSColor(red: 0.49, green: 0.94, blue: 1, alpha: 1)
-    /// The theme's own colours, which Chroma turns.
-    fileprivate static var base = (violet: violet, rose: rose, spark: spark)
 
     /// How deep a panel's free corners are scooped (see `PanelStyle.notch`).
     static let panelNotch: CGFloat = 18
@@ -30,11 +25,7 @@ public enum Arcane {
     static let gustPeriod: TimeInterval = 20
 
     public static func isArcane(_ theme: Theme) -> Bool {
-        theme.effects == "arcane" || theme.name?.lowercased() == "arcane" || isChroma(theme)
-    }
-
-    static func isChroma(_ theme: Theme) -> Bool {
-        theme.effects == "chroma" || theme.name?.lowercased() == "arcane chroma"
+        theme.effects == "arcane" || theme.name?.lowercased() == "arcane"
     }
 
     /// Follow the theme; true when the magic has just switched on.
@@ -42,24 +33,10 @@ public enum Arcane {
     static func update(for theme: Theme) -> Bool {
         let was = active
         active = isArcane(theme)
-        chroma = active && isChroma(theme)
         if let colour = theme.accent?.nsColor { violet = colour }
         if let colour = theme.highlight?.nsColor { rose = colour }
         if let colour = theme.mid?.nsColor { spark = colour }
-        base = (violet, rose, spark)
-        if chroma { Chroma.start() } else { Chroma.stop() }
         return active && !was
-    }
-
-    /// Keep `emitter`'s Arcane cells in the pointer's colours while Chroma is on.
-    static func tint(_ emitter: CAEmitterLayer) {
-        guard chroma else { return }
-        Chroma.watch(emitter) { [weak emitter] in
-            guard let emitter else { return }
-            for (name, colour) in [("mote", violet), ("twinkle", rose), ("spark", spark)] {
-                emitter.setValue(colour.cgColor, forKeyPath: "emitterCells.\(name).color")
-            }
-        }
     }
 
     // MARK: particle images
@@ -117,7 +94,6 @@ public enum Arcane {
     /// A particle: `twinkle` for the sparkles, `mote` for the soft dust.
     static func cell(
         _ image: CGImage,
-        name: String? = nil,
         colour: NSColor,
         birthRate: Float,
         lifetime: Float,
@@ -125,7 +101,6 @@ public enum Arcane {
         scale: CGFloat
     ) -> CAEmitterCell {
         let cell = CAEmitterCell()
-        cell.name = name
         cell.contents = image
         cell.color = colour.cgColor
         cell.birthRate = birthRate
@@ -151,9 +126,9 @@ public enum Arcane {
     /// twinkles, the odd spectral spark.
     static func cells(rate: Float, velocity: CGFloat = 24, lifetime: Float = 3.2, scale: CGFloat = 0.32) -> [CAEmitterCell] {
         [
-            cell(mote, name: "mote", colour: violet, birthRate: rate, lifetime: lifetime, velocity: velocity, scale: scale * 0.7),
-            cell(twinkle, name: "twinkle", colour: rose, birthRate: rate * 0.45, lifetime: lifetime * 0.8, velocity: velocity, scale: scale),
-            cell(twinkle, name: "spark", colour: spark, birthRate: rate * 0.15, lifetime: lifetime * 0.7, velocity: velocity * 1.2, scale: scale * 0.8),
+            cell(mote, colour: violet, birthRate: rate, lifetime: lifetime, velocity: velocity, scale: scale * 0.7),
+            cell(twinkle, colour: rose, birthRate: rate * 0.45, lifetime: lifetime * 0.8, velocity: velocity, scale: scale),
+            cell(twinkle, colour: spark, birthRate: rate * 0.15, lifetime: lifetime * 0.7, velocity: velocity * 1.2, scale: scale * 0.8),
         ]
     }
 
@@ -207,92 +182,6 @@ extension ThemeChrome {
 
 extension HudChromeView: ThemeChrome {}
 
-// MARK: - Chroma
-
-/// Arcane Chroma's colours, following the pointer. The wallpaper (lwp's
-/// `arcane-chroma`) turns Arcane's colours round the spectrum by an angle that
-/// depends on where on the screen you are; this works out the same angle under
-/// the pointer and turns the shell's violet, rose and spark by it, so the
-/// sparks, menus and bar wear the colour of the sky beneath the pointer.
-enum Chroma {
-    private static var timer: DispatchSourceTimer?
-    /// The turn the shell is wearing, and the one it eases towards, in turns.
-    private static var shown: CGFloat = 0
-    private static var target: CGFloat = 0
-    private static var watchers: [(owner: () -> AnyObject?, apply: () -> Void)] = []
-
-    static func start() {
-        guard timer == nil else { return }
-        if let turn = turnUnderPointer() { shown = turn; target = turn }
-        apply()
-        let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.schedule(deadline: .now(), repeating: 1.0 / 15)
-        timer.setEventHandler { step() }
-        timer.resume()
-        self.timer = timer
-    }
-
-    static func stop() {
-        timer?.cancel()
-        timer = nil
-        watchers.removeAll()
-    }
-
-    /// Run `apply` now and whenever the colours change, for as long as
-    /// `owner` lives.
-    static func watch(_ owner: AnyObject, apply: @escaping () -> Void) {
-        watchers.append(({ [weak owner] in owner }, apply))
-        apply()
-    }
-
-    /// The spectrum in Arcane's violet, from its own hue once round.
-    static func spectrum(steps: Int) -> [NSColor] {
-        (0...steps).map { turned(Arcane.base.violet, by: CGFloat($0) / CGFloat(steps)) }
-    }
-
-    private static func step() {
-        if let turn = turnUnderPointer() { target = turn }
-        // ease the short way round, so crossing a seam doesn't spin the wheel
-        var gap = (target - shown).truncatingRemainder(dividingBy: 1)
-        if gap > 0.5 { gap -= 1 } else if gap < -0.5 { gap += 1 }
-        guard abs(gap) > 0.002 else { return }
-        shown += gap * 0.35
-        apply()
-    }
-
-    private static func apply() {
-        Arcane.violet = turned(Arcane.base.violet, by: shown)
-        Arcane.rose = turned(Arcane.base.rose, by: shown)
-        Arcane.spark = turned(Arcane.base.spark, by: shown)
-        watchers.removeAll { $0.owner() == nil }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        for watcher in watchers { watcher.apply() }
-        CATransaction.commit()
-    }
-
-    private static func turned(_ colour: NSColor, by turn: CGFloat) -> NSColor {
-        guard let rgb = colour.usingColorSpace(.deviceRGB) else { return colour }
-        var hue = rgb.hueComponent + turn
-        hue -= floor(hue)
-        return NSColor(deviceHue: hue, saturation: rgb.saturationComponent,
-                       brightness: rgb.brightnessComponent, alpha: rgb.alphaComponent)
-    }
-
-    /// The wallpaper's turn where the pointer is (`chroma_turn` in lwp), in
-    /// turns: once round the sigil, plus the pointer's x, twisted by its height.
-    private static func turnUnderPointer() -> CGFloat? {
-        let mouse = NSEvent.mouseLocation
-        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }) else { return nil }
-        let frame = screen.frame
-        let m = CGPoint(x: (mouse.x - frame.minX) / frame.width, y: (mouse.y - frame.minY) / frame.height)
-        let aspect = frame.width / max(frame.height, 1)
-        let q = CGPoint(x: (m.x - 0.5) * aspect * 2 - aspect * 0.40, y: (m.y - 0.5) * 2 - 0.02)
-        let twist = (min(max(m.y, 0), 1) - 0.5) * 1.4
-        return m.x + twist * hypot(q.x, q.y) + atan2(q.y, q.x) / (2 * .pi)
-    }
-}
-
 // MARK: - menus
 
 /// Over an Arcane menu: a soft violet outline that breathes, motes drifting up
@@ -341,21 +230,6 @@ final class ArcaneChromeView: NSView, ThemeChrome {
         outline.shadowOpacity = 1
         outline.shadowOffset = .zero
         layer?.addSublayer(outline)
-
-        Arcane.tint(motes)
-        Arcane.tint(burst)
-        if Arcane.chroma {
-            Chroma.watch(self) { [weak self] in
-                guard let self else { return }
-                outline.strokeColor = Arcane.violet.withAlphaComponent(0.55).cgColor
-                outline.shadowColor = Arcane.violet.cgColor
-                shimmer.colors = [
-                    NSColor.white.withAlphaComponent(0).cgColor,
-                    Arcane.rose.withAlphaComponent(0.07).cgColor,
-                    NSColor.white.withAlphaComponent(0).cgColor,
-                ]
-            }
-        }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -424,30 +298,7 @@ final class ArcaneFramePanel: FrameOverlayPanel {
         // server recomposite the whole screen, glass and all, every frame. The
         // life comes from the particles, whose layers are kept to thin strips.
         let path = CGPath(roundedRect: opening, cornerWidth: radius, cornerHeight: radius, transform: nil)
-        if Arcane.chroma {
-            // Chroma's edge runs once round the spectrum, still for the same
-            // reason: a conic rainbow seen through the baked glow.
-            let edge = CAShapeLayer()
-            edge.frame = bounds
-            edge.path = path
-            edge.fillColor = nil
-            edge.strokeColor = NSColor.white.withAlphaComponent(0.65).cgColor
-            edge.lineWidth = 1.2
-            edge.shadowColor = NSColor.white.cgColor
-            edge.shadowRadius = 10
-            edge.shadowOpacity = 1
-            edge.shadowOffset = .zero
-            edge.bakeGlow(shape: path, width: 1.2)
-            let rainbow = CAGradientLayer()
-            rainbow.type = .conic
-            rainbow.frame = bounds
-            rainbow.colors = Chroma.spectrum(steps: 12).map(\.cgColor)
-            rainbow.startPoint = CGPoint(x: 0.5, y: 0.5)
-            rainbow.endPoint = CGPoint(x: 0.5, y: 1)
-            rainbow.mask = edge
-            root.layer?.addSublayer(rainbow)
-        }
-        for (index, colour) in [Arcane.violet, Arcane.rose].enumerated() where !Arcane.chroma {
+        for (index, colour) in [Arcane.violet, Arcane.rose].enumerated() {
             let edge = CAShapeLayer()
             edge.frame = bounds
             edge.path = path
@@ -482,7 +333,6 @@ final class ArcaneFramePanel: FrameOverlayPanel {
         floor.emitterSize = CGSize(width: opening.width, height: 1)
         floor.renderMode = .additive
         floor.emitterCells = Arcane.cells(rate: 1.6, velocity: 30, lifetime: 5, scale: 0.3)
-        Arcane.tint(floor)
         // The motes drift up into the opening, so they rise behind windows.
         backdrop.root.layer?.addSublayer(floor)
         recurring.append(floor.gusting(every: Arcane.gustPeriod, for: 3.5))
@@ -497,7 +347,6 @@ final class ArcaneFramePanel: FrameOverlayPanel {
             side.emitterSize = CGSize(width: 1, height: opening.height * 0.9)
             side.renderMode = .additive
             side.emitterCells = Arcane.cells(rate: 0.45, velocity: 14, lifetime: 4, scale: 0.26)
-            Arcane.tint(side)
             backdrop.root.layer?.addSublayer(side)
             recurring.append(side.gusting(every: Arcane.gustPeriod, for: 3.5))
         }
@@ -547,8 +396,6 @@ final class ParticleCursorTrail: CursorTrail {
             emitter.renderMode = .additive
             emitter.birthRate = 0
             emitter.emitterCells = makeCells()
-            // Arcane Chroma's sparks take the colour under the pointer.
-            Arcane.tint(emitter)
             root.layer?.addSublayer(emitter)
             return (panel, emitter)
         }
@@ -652,19 +499,6 @@ final class ArcaneBarTrimView: NSView {
         for cell in cells { cell.yAcceleration = 3 }
         sparkles.emitterCells = cells
         layer?.addSublayer(sparkles)
-        Arcane.tint(sparkles)
-        if Arcane.chroma {
-            Chroma.watch(self) { [weak self] in
-                guard let self else { return }
-                glow.colors = [
-                    Arcane.violet.withAlphaComponent(0).cgColor,
-                    Arcane.violet.withAlphaComponent(0.7).cgColor,
-                    Arcane.rose.withAlphaComponent(0.7).cgColor,
-                    Arcane.rose.withAlphaComponent(0).cgColor,
-                ]
-                glow.shadowColor = Arcane.violet.cgColor
-            }
-        }
         // the glow drifts and the sparkles rise in a gust now and then, in step
         // with the frame's motes, and the bar rests in between
         recurring = [
