@@ -18,6 +18,9 @@ final class OverlayLauncher {
     /// polls only while it is on screen.
     var onShow: (() -> Void)?
     var onHide: (() -> Void)?
+    /// The margin on a given screen, when it isn't the same everywhere (a
+    /// top panel has to clear that screen's bar).
+    var marginOn: ((NSScreen) -> CGFloat)?
 
     init(
         viewModel: BarViewModel,
@@ -64,7 +67,7 @@ final class OverlayLauncher {
             screen: screen,
             size: preferredSize(screen),
             edge: edge,
-            margin: margin,
+            margin: marginOn?(screen) ?? margin,
             align: align,
             appearance: viewModel.appearance,
             style: viewModel.panelStyle(for: edge),

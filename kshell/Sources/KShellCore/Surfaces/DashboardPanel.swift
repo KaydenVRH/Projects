@@ -9,7 +9,9 @@ final class DashboardPanel {
     private let overlay: OverlayLauncher
     private let data = DashboardData()
 
-    init(viewModel: BarViewModel, margin: CGFloat, config: DashboardConfig) {
+    /// `below` is how far down a screen's bar reaches, so the dashboard
+    /// drops from under it rather than over it.
+    init(viewModel: BarViewModel, margin: CGFloat, config: DashboardConfig, below: @escaping (NSScreen) -> CGFloat?) {
         data.location = config.location
         data.repoRoots = config.repos
         let data = data
@@ -24,6 +26,7 @@ final class DashboardPanel {
                 AnyView(DashboardView(viewModel: viewModel, data: data, media: .shared, onClose: onClose))
             }
         )
+        overlay.marginOn = { screen in below(screen) ?? margin }
         overlay.onShow = {
             data.start()
             MediaMonitor.shared.start()
