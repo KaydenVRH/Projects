@@ -140,8 +140,11 @@ final class ThemeTests: XCTestCase {
         config.kittyConfig = dir.appendingPathComponent("kitty.conf").path
         config.nvimInit = dir.appendingPathComponent("init.lua").path
         config.shellConfig = dir.appendingPathComponent("config.toml").path
-        // Never the real one: the applier rewrites it when it exists.
+        // Never the real ones: the applier rewrites them when they exist. (The
+        // real Claude Code settings used to be rewritten here, its custom theme
+        // set back to "auto" — and the test failed whenever there was one.)
         config.bordersConfig = dir.appendingPathComponent("bordersrc").path
+        config.claudeSettings = dir.appendingPathComponent("claude-settings.json").path
         return (dir, config)
     }
 
