@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreImage
 import Foundation
 
 /// A window's own pixels, separated from whatever is behind it.
@@ -12,55 +13,50 @@ import Foundation
 /// blur doesn't get in the way: a blurred flat colour is the same flat colour.
 enum Matte {
     /// One window cut out of the two captures, as a premultiplied image with
-    /// real alpha. `rect` is in the captures' pixels.
+    /// real alpha. `rect` is in the captures' pixels, top-left origin.
+    ///
+    /// On the GPU: a couple of full-screen windows at Retina size took ~55 ms
+    /// a switch on the CPU, all of it before the new workspace could move.
     static func extract(black: CGImage, white: CGImage, rect: CGRect) -> (image: CGImage, translucent: Bool)? {
         let rect = rect.integral
-        guard rect.width >= 1, rect.height >= 1,
-              let b = pixels(of: black, in: rect), let w = pixels(of: white, in: rect) else { return nil }
-        let width = Int(rect.width), height = Int(rect.height)
+        guard rect.width >= 1, rect.height >= 1, let kernel else { return nil }
+        // Core Image keeps what it made of a CGImage keyed by the image, and
+        // a capture allocated where a freed one was came back with the freed
+        // one's pixels: a stale backdrop, a wrong matte. Start clean.
+        context.clearCaches()
+        // Core Image counts from the bottom.
+        let area = CGRect(x: rect.minX, y: CGFloat(black.height) - rect.maxY, width: rect.width, height: rect.height)
+        // Raw values throughout: the arithmetic is on what was captured, not
+        // on colours converted for display.
+        let raw: [CIImageOption: Any] = [.colorSpace: NSNull()]
+        let b = CIImage(cgImage: black, options: raw).cropped(to: area)
+        let w = CIImage(cgImage: white, options: raw).cropped(to: area)
+        guard let matte = kernel.apply(extent: area, arguments: [b, w]),
+              let image = context.createCGImage(matte, from: area, format: .RGBA8,
+                                                colorSpace: black.colorSpace ?? space) else { return nil }
 
-        var out = [UInt8](repeating: 0, count: width * height * 4)
-        var seeThrough = 0
-        b.withUnsafeBufferPointer { b in
-            w.withUnsafeBufferPointer { w in
-                out.withUnsafeMutableBufferPointer { out in
-                    for i in stride(from: 0, to: out.count, by: 4) {
-                        // Premultiplied RGBA.
-                        let shows = (Int(w[i]) - Int(b[i]) + Int(w[i + 1]) - Int(b[i + 1]) + Int(w[i + 2]) - Int(b[i + 2])) / 3
-                        let alpha = UInt8(clamping: 255 - max(0, shows))
-                        out[i] = min(b[i], alpha)
-                        out[i + 1] = min(b[i + 1], alpha)
-                        out[i + 2] = min(b[i + 2], alpha)
-                        out[i + 3] = alpha
-                        if alpha < 245 && alpha > 10 { seeThrough += 1 }
-                    }
-                }
-            }
-        }
-        guard let image = image(from: out, width: width, height: height) else { return nil }
         // Corners and anti-aliased edges are partly see-through in any window;
         // a translucent one is see-through across a good part of itself.
-        return (image, seeThrough > width * height / 10)
+        let average = matte.applyingFilter("CIAreaAverage", parameters: [kCIInputExtentKey: CIVector(cgRect: area)])
+        var pixel = [UInt8](repeating: 255, count: 4)
+        context.render(average, toBitmap: &pixel, rowBytes: 4, bounds: average.extent, format: .RGBA8, colorSpace: nil)
+        return (image, pixel[3] < 230)
     }
+
+    /// Over black a pixel is its own colour times its opacity; how much
+    /// brighter it is over white is how much shows through.
+    private static let kernel = CIColorKernel(source: """
+        kernel vec4 matte(__sample black, __sample white) {
+            float shows = (white.r - black.r + white.g - black.g + white.b - black.b) / 3.0;
+            float alpha = clamp(1.0 - shows, 0.0, 1.0);
+            return vec4(min(black.rgb, vec3(alpha)), alpha);
+        }
+        """)
+
+    private static let context = CIContext(options: [.workingColorSpace: NSNull(), .outputColorSpace: NSNull()])
 
     private static let space = CGColorSpaceCreateDeviceRGB()
     private static let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue
-
-    /// The pixels of `rect` in a known layout: premultiplied RGBA, 8 bits.
-    private static func pixels(of image: CGImage, in rect: CGRect) -> [UInt8]? {
-        guard let cropped = image.cropping(to: rect) else { return nil }
-        let width = Int(rect.width), height = Int(rect.height)
-        var data = [UInt8](repeating: 0, count: width * height * 4)
-        let drawn: Bool = data.withUnsafeMutableBytes { raw in
-            guard let context = CGContext(data: raw.baseAddress, width: width, height: height,
-                                          bitsPerComponent: 8, bytesPerRow: width * 4,
-                                          space: space, bitmapInfo: bitmapInfo) else { return false }
-            context.interpolationQuality = .none
-            context.draw(cropped, in: CGRect(x: 0, y: 0, width: width, height: height))
-            return true
-        }
-        return drawn ? data : nil
-    }
 
     static func image(from data: [UInt8], width: Int, height: Int) -> CGImage? {
         guard let provider = CGDataProvider(data: Data(data) as CFData) else { return nil }

@@ -86,6 +86,7 @@ public final class WorkspaceTransition {
         // lwp can lift its wallpaper over the windows: then the desktop keeps
         // moving behind the slide, and needs no picture of its own.
         let live = WallpaperCover.available
+        let t0 = CACurrentMediaTime()
         queue.async { [weak self] in
             guard let self else { return }
             // Taking the picture and asking aerospace what the switch will do
@@ -171,9 +172,13 @@ public final class WorkspaceTransition {
                 DispatchQueue.main.async { overlay.go() }
                 // The old windows again, this time without the desktop in
                 // them: a translucent one would otherwise carry a still of the
-                // wallpaper out with it.
-                if let matted = Pending({ await WindowCapture.matted(displayID: displayID, scale: scale,
+                // wallpaper out with it. Only for one that may be translucent —
+                // the switch waits on it.
+                let opaque = self.opaque
+                if before.windows.contains(where: { !opaque.contains($0.id) }),
+                   let matted = Pending({ await WindowCapture.matted(displayID: displayID, scale: scale,
                                                                      cover: self.cover, origin: origin) }).value() {
+                    self.learn(matted)
                     DispatchQueue.main.async { overlay.replace(matted.windows) }
                 }
             } else {
@@ -186,9 +191,12 @@ public final class WorkspaceTransition {
             // After: the windows aerospace has just put in place, once the
             // slowest of them has landed.
             WindowCapture.waitUntilPlaced(arriving, on: displayID)
+            let opaque = self.opaque
             let after = live
-                ? Pending { await WindowCapture.matted(displayID: displayID, scale: scale, cover: self.cover, origin: origin) }.value()
+                ? Pending { await WindowCapture.matted(displayID: displayID, scale: scale, cover: self.cover,
+                                                       origin: origin, opaque: opaque) }.value()
                 : Pending { await WindowCapture.scene(displayID: displayID, scale: scale, background: false) }.value()
+            if live, let after { self.learn(after) }
             DispatchQueue.main.async {
                 if let after { overlay.enter(after.windows) } else { overlay.abandon() }
             }
@@ -196,6 +204,16 @@ public final class WorkspaceTransition {
     }
 
     // MARK: - The lifted wallpaper
+
+    /// Windows matting has found opaque, which don't need it again. The
+    /// switching queue's.
+    private var opaque: Set<CGWindowID> = []
+
+    private func learn(_ scene: WindowCapture.Scene) {
+        for shot in scene.windows where shot.matted {
+            if shot.translucent { opaque.remove(shot.id) } else { opaque.insert(shot.id) }
+        }
+    }
 
     private let cover = WallpaperCover()
     /// The shell's desktop decoration, lifted over the wallpaper with it, and

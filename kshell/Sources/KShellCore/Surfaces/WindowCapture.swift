@@ -86,8 +86,12 @@ enum WindowCapture {
     /// with the wallpaper lifted over them by `cover`, which this switches
     /// between a black backdrop and a white one underneath (see `Matte`).
     /// Waits on lwp: run it off the main thread.
-    static func matted(displayID: CGDirectDisplayID, scale: CGFloat,
-                       cover: WallpaperCover, origin: CGPoint) async -> Scene? {
+    ///
+    /// Windows in `opaque` are known not to be see-through: when there are only
+    /// those, one capture over black does — a cut-out rounded at the corners,
+    /// as `scene` makes, where the corners hide black instead of a wallpaper.
+    static func matted(displayID: CGDirectDisplayID, scale: CGFloat, cover: WallpaperCover,
+                       origin: CGPoint, opaque: Set<CGWindowID> = []) async -> Scene? {
         guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
               let display = content.displays.first(where: { $0.displayID == displayID }) else { return nil }
         let above = covering(content.windows)
@@ -114,17 +118,36 @@ enum WindowCapture {
             }
             return nil
         }
-        guard let black = await shot(.black), let white = await shot(.white) else { return nil }
-        // Nothing but the lifted wallpaper from here: a backdrop left up
-        // would show through translucent windows when it comes down.
-        cover.cover(origin, backdrop: .none)
+        let pixels = CGFloat(display.width) * scale / display.frame.width
+        func rect(_ frame: CGRect) -> CGRect {
+            CGRect(x: frame.minX * pixels, y: frame.minY * pixels, width: frame.width * pixels, height: frame.height * pixels)
+        }
 
-        let pixels = CGFloat(black.width) / display.frame.width
+        guard windows.contains(where: { !opaque.contains($0.window.windowID) }) else {
+            guard let black = await shot(.black) else { return nil }
+            let shots: [Shot] = windows.compactMap { window, frame in
+                guard !frame.isEmpty, let image = black.cropping(to: rect(frame).integral) else { return nil }
+                return Shot(id: window.windowID, frame: frame, image: image)
+            }
+            return Scene(background: nil, windows: shots)
+        }
+
+        // Whichever backdrop is up already first: changing it costs a frame
+        // or two. (It stays up until the wallpaper comes down — lwp takes it
+        // away first then — since hiding it and showing it again cost more.)
+        var black: CGImage?, white: CGImage?
+        if cover.backdrop == .white {
+            white = await shot(.white)
+            black = await shot(.black)
+        } else {
+            black = await shot(.black)
+            white = await shot(.white)
+        }
+        guard let black, let white else { return nil }
+
         let shots: [Shot] = windows.compactMap { window, frame in
             guard !frame.isEmpty else { return nil }
-            let rect = CGRect(x: frame.minX * pixels, y: frame.minY * pixels,
-                              width: frame.width * pixels, height: frame.height * pixels)
-            guard let matte = Matte.extract(black: black, white: white, rect: rect) else { return nil }
+            guard let matte = Matte.extract(black: black, white: white, rect: rect(frame)) else { return nil }
             return Shot(id: window.windowID, frame: frame, image: matte.image,
                         matted: true, translucent: matte.translucent)
         }

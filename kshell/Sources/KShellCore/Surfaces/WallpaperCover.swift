@@ -25,6 +25,8 @@ final class WallpaperCover {
 
     private let lock = NSLock()
     private var seq = UInt64(Date().timeIntervalSince1970 * 1000)
+    /// What lwp last confirmed it has behind the wallpaper.
+    private(set) var backdrop: Backdrop = .none
 
     /// Whether a wallpaper that answers cover requests is running.
     static var available: Bool {
@@ -49,6 +51,14 @@ final class WallpaperCover {
     }
 
     private func send(level: Int, backdrop: Backdrop, origin: CGPoint) -> Bool {
+        let done = request(level: level, backdrop: backdrop, origin: origin)
+        lock.lock()
+        self.backdrop = done ? backdrop : .none
+        lock.unlock()
+        return done
+    }
+
+    private func request(level: Int, backdrop: Backdrop, origin: CGPoint) -> Bool {
         lock.lock()
         seq += 1
         let seq = seq
