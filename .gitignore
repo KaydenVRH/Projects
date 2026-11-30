@@ -19,3 +19,6 @@ target/
 /kshell/
 /lwp-rust/
 /yt-tui/
+
+# The Homebrew tap: its own repo too.
+/homebrew-tap/
