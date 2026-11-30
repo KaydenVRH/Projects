@@ -200,7 +200,6 @@ final class WorkspaceOverlay: NSPanel {
         // Layer-hosting: the view draws nothing of its own.
         view.layer = root
         view.wantsLayer = true
-        root.isGeometryFlipped = true
         root.contentsScale = scale
         root.backgroundColor = NSColor.black.cgColor
         contentView = view
@@ -215,7 +214,7 @@ final class WorkspaceOverlay: NSPanel {
 
         let order = Self.leadingFirst(scene.windows, direction: self.direction)
         for shot in scene.windows {
-            let slide = Slide(shot: shot, scale: scale, glow: colors.exit, config: config)
+            let slide = Slide(shot: shot, in: view.bounds, scale: scale, glow: colors.exit, config: config)
             slide.travel = (0, -self.direction * width)
             slide.delay = Double(order[shot.id] ?? 0) * Self.stagger
             root.addSublayer(slide.layer)
@@ -259,7 +258,7 @@ final class WorkspaceOverlay: NSPanel {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for shot in shots {
-            let slide = Slide(shot: shot, scale: scale, glow: colors.enter, config: config)
+            let slide = Slide(shot: shot, in: root.bounds, scale: scale, glow: colors.enter, config: config)
             slide.travel = (direction * width, 0)
             slide.delay = elapsed + Double(order[shot.id] ?? 0) * Self.stagger
             slide.apply(offset: direction * width, speed: 0, width: width)
@@ -301,7 +300,9 @@ final class WorkspaceOverlay: NSPanel {
     private func step(_ dt: Double) -> Bool {
         guard !finished, !fading else { return false }
         elapsed += dt
-        let spring = Spring(response: config.duration, damping: 0.86)
+        // Damped enough to overshoot by under a point: a window that swung past
+        // its place would have to creep back before the hand-over, or jump.
+        let spring = Spring(response: config.duration, damping: 0.92)
         var moving = false
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -350,9 +351,14 @@ private final class Slide {
     /// Roughly a macOS window's corner.
     private static let radius: CGFloat = 16
 
-    init(shot: WindowCapture.Shot, scale: CGFloat, glow: NSColor, config: WorkspacesConfig) {
+    init(shot: WindowCapture.Shot, in bounds: CGRect, scale: CGFloat, glow: NSColor, config: WorkspacesConfig) {
         self.config = config
-        layer.frame = shot.frame
+        // Shots are measured from the display's top; layers from its bottom.
+        // (A layer-hosting view's root ignores `isGeometryFlipped`: set there,
+        // every window drew mirrored about the middle — up under the bar by
+        // the difference between its top and bottom gaps.)
+        layer.frame = CGRect(x: shot.frame.minX, y: bounds.height - shot.frame.maxY,
+                             width: shot.frame.width, height: shot.frame.height)
 
         // The picture is cut square out of the display; rounding it off leaves
         // the wallpaper that was in its corners behind.
@@ -397,7 +403,7 @@ private final class Slide {
         var transform = CATransform3DMakeTranslation(offset, 0, 0)
         if config.slant {
             // Lean into the motion, the top running ahead of the bottom.
-            transform.m21 = max(-0.07, min(0.07, -pace * 0.016))
+            transform.m21 = max(-0.07, min(0.07, pace * 0.016))
         }
         // A little lift off the desktop on the way.
         let lift = 1 - min(0.035, abs(pace) * 0.009)
