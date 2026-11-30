@@ -549,6 +549,18 @@ notification cards stay at an edge.
   transcript.
 - Replies stream in as they're written, with inline markdown and code blocks;
   each tool call shows as a chip with what it was given and whether it worked.
+- **Remote Control** (`⌃R`, or the pill in the header): the same conversation
+  on claude.ai/code and in the Claude app, to carry on from the phone. A card
+  shows a QR code and the link; what's said there shows up here, marked with a
+  phone. It stays on across restarts (the process comes up with kshell) and
+  comes back to the same claude.ai session. Saved with the model and mode in
+  `~/.local/state/kshell/claude.json`.
+- `⌃S` switches model (opus, sonnet, haiku, fable), `⌃X` the permission mode
+  (auto, accept edits, plan). The footer shows the mode and how much of the
+  context window and the five-hour and weekly limits is used.
+- All of that goes over the control protocol the Agent SDK speaks, on the same
+  stdin and stdout as the messages — `⌃C` is an `interrupt` there too, so
+  stopping a turn no longer ends the process (or Remote Control).
 - `⏎` sends, `⇧⏎` adds a line, `⌃C` stops the turn, `⌃N` puts the conversation
   away and starts a new one, `Esc` closes.
 
