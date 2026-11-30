@@ -179,14 +179,35 @@ enum WindowCapture {
         return drawn ? CGFloat(Int(rgba[0]) + Int(rgba[1]) + Int(rgba[2])) / (3 * 255) : nil
     }
 
+    /// Where `windows` are on a display, in its points from its top left.
+    static func frames(of windows: Set<CGWindowID>, on displayID: CGDirectDisplayID) -> [CGWindowID: CGRect] {
+        let display = CGDisplayBounds(displayID)
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        var frames: [CGWindowID: CGRect] = [:]
+        for info in list {
+            guard let id = info[kCGWindowNumber as String] as? CGWindowID, windows.contains(id),
+                  let bounds = info[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: bounds) else { continue }
+            frames[id] = frame.offsetBy(dx: -display.minX, dy: -display.minY)
+        }
+        return frames
+    }
+
     /// Waits for `windows` to be in place on a display: on screen, mostly
     /// within it, and no longer moving. aerospace returns once it has asked
     /// the apps to move; some take a few frames to do it, and a picture taken
     /// before then misses them.
-    static func waitUntilPlaced(_ windows: Set<CGWindowID>, on displayID: CGDirectDisplayID, timeout: TimeInterval = 0.25) {
+    ///
+    /// `changedFrom`: where they were before, for windows that were on screen
+    /// already and are only being laid out again — they count as placed once
+    /// one of them has moved (or a little while has passed: a floating window
+    /// leaving changes nothing).
+    static func waitUntilPlaced(_ windows: Set<CGWindowID>, on displayID: CGDirectDisplayID,
+                                changedFrom before: [CGWindowID: CGRect] = [:], timeout: TimeInterval = 0.25) {
         guard !windows.isEmpty else { return }
         let display = CGDisplayBounds(displayID)
         let deadline = Date().addingTimeInterval(timeout)
+        let patience = Date().addingTimeInterval(0.12)
         var last: [CGWindowID: CGRect] = [:]
         while Date() < deadline {
             let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
@@ -202,7 +223,9 @@ enum WindowCapture {
                 let visible = frame.intersection(display)
                 return visible.width * visible.height > 0.5 * frame.width * frame.height
             }
-            if placed && frames == last { return }
+            let moved = before.isEmpty || Date() > patience
+                || frames.contains { id, frame in before[id].map { $0 != frame } ?? false }
+            if placed && moved && frames == last { return }
             last = frames
             usleep(4_000)
         }

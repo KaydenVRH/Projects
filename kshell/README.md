@@ -169,6 +169,10 @@ alt-tab = 'exec-and-forget $HOME/.local/bin/kshell workspace back-and-forth'
 ```
 
 `kshell workspace` takes a workspace name, `next`, `prev` or `back-and-forth`.
+`kshell move <workspace>` sends the focused window there (bind it to
+`alt-shift-<n>`): the window flies off towards that workspace, shrinking into
+the distance, and the windows it leaves behind grow from where they were into
+the room it made, cross-fading from how they looked to how they look now.
 Clicking or scrolling the `workspaces` widget goes the same way. If kshell
 isn't running, the command runs aerospace itself, so the keys never go dead.
 
@@ -1002,6 +1006,7 @@ kshell reload                      # reload the config
 kshell notify <title> [body]       # post a notification into the shell
 kshell notifications               # open the notification centre
 kshell workspace <name>            # switch aerospace workspace, animated
+kshell move <workspace>            # send the focused window there, animated
 kshell --diagnose                  # screens, notch, sensors
 kshell --version | --help
 ```

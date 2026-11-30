@@ -51,6 +51,11 @@ public enum AeroSpace {
         return Set(output.split(separator: "\n").compactMap { CGWindowID($0) })
     }
 
+    /// The focused window, if there is one.
+    static func focusedWindow() -> CGWindowID? {
+        run(["list-windows", "--focused", "--format", "%{window-id}"]).flatMap { CGWindowID($0) }
+    }
+
     /// The aerospace command a `kshell workspace` request stands for: a
     /// workspace name, `next` / `prev` (wrapping), or `back-and-forth`.
     public static func command(for request: String) -> [String] {
@@ -100,5 +105,16 @@ struct WorkspaceMove: Equatable {
               let toIndex = workspaces.firstIndex(of: target) else { return nil }
         return WorkspaceMove(from: from.name, to: target.name, screen: target.screen,
                              direction: direction ?? (toIndex > fromIndex ? 1 : -1))
+    }
+
+    /// Sending the focused window to `target`: it leaves the focused
+    /// workspace's display towards where `target` sits (to the right for a
+    /// workspace that doesn't exist yet) — or nil for the workspace it is on.
+    static func plan(moving target: String, workspaces: [AeroSpace.Workspace]) -> WorkspaceMove? {
+        guard let focused = workspaces.first(where: \.focused), target != focused.name,
+              let fromIndex = workspaces.firstIndex(of: focused) else { return nil }
+        let toIndex = workspaces.firstIndex { $0.name == target }
+        return WorkspaceMove(from: focused.name, to: target, screen: focused.screen,
+                             direction: toIndex.map { $0 > fromIndex ? 1 : -1 } ?? 1)
     }
 }

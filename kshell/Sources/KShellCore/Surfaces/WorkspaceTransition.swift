@@ -65,8 +65,41 @@ public final class WorkspaceTransition {
     public func request(_ request: String) {
         let request = request.trimmingCharacters(in: .whitespaces)
         guard !request.isEmpty else { return }
-        let command = AeroSpace.command(for: request)
+        let previous = previous
+        perform(AeroSpace.command(for: request)) {
+            guard let move = WorkspaceMove.plan(request, workspaces: AeroSpace.workspaces(), previous: previous)
+            else { return nil }
+            // What the new workspace holds, to know when it has arrived.
+            return Plan(move: move, departing: nil, arriving: AeroSpace.windows(on: move.to))
+        }
+    }
 
+    /// Send the focused window to another workspace, as `kshell move <name>`
+    /// asks: it flies off that way, and the windows it leaves behind grow
+    /// into the room.
+    public func move(_ target: String) {
+        let target = target.trimmingCharacters(in: .whitespaces)
+        guard !target.isEmpty else { return }
+        perform(["move-node-to-workspace", target]) {
+            guard let move = WorkspaceMove.plan(moving: target, workspaces: AeroSpace.workspaces()),
+                  let window = AeroSpace.focusedWindow() else { return nil }
+            return Plan(move: move, departing: window,
+                        arriving: AeroSpace.windows(on: move.from).subtracting([window]))
+        }
+    }
+
+    /// What a request does, worked out (on the switching queue) before it runs.
+    private struct Plan {
+        let move: WorkspaceMove
+        /// The window sent to another workspace, when that's what this is.
+        let departing: CGWindowID?
+        /// The windows on screen afterwards, to wait for.
+        let arriving: Set<CGWindowID>
+    }
+
+    /// Run an aerospace command that changes what a display shows, animated:
+    /// `plan` says how, or nil to just run it.
+    private func perform(_ command: [String], plan: @escaping () -> Plan?) {
         generation += 1
         let generation = generation
         // A switch in the middle of another cuts the first one short: the
@@ -82,11 +115,9 @@ public final class WorkspaceTransition {
         let screens = NSScreen.screens.map { (id: $0.displayID, scale: $0.backingScaleFactor) }
         // The display the switch will most likely happen on: the focused one.
         let likely = NSScreen.main.map { (id: $0.displayID, scale: $0.backingScaleFactor) }
-        let previous = previous
         // lwp can lift its wallpaper over the windows: then the desktop keeps
         // moving behind the slide, and needs no picture of its own.
         let live = WallpaperCover.available
-        let t0 = CACurrentMediaTime()
         queue.async { [weak self] in
             guard let self else { return }
             // Taking the picture and asking aerospace what the switch will do
@@ -94,16 +125,13 @@ public final class WorkspaceTransition {
             let early = likely.flatMap { likely in
                 likely.id.map { id in Pending { await WindowCapture.scene(displayID: id, scale: likely.scale, background: !live) } }
             }
-            let move = WorkspaceMove.plan(request, workspaces: AeroSpace.workspaces(), previous: previous)
-            guard let move, screens.indices.contains(move.screen - 1),
-                  let displayID = screens[move.screen - 1].id else {
+            guard let plan = plan(), screens.indices.contains(plan.move.screen - 1),
+                  let displayID = screens[plan.move.screen - 1].id else {
                 AeroSpace.run(command)
                 return
             }
+            let move = plan.move
             let scale = screens[move.screen - 1].scale
-
-            // What the new workspace holds, to know when it has arrived.
-            let arriving = AeroSpace.windows(on: move.to)
 
             // Before: the windows as they are (and the desktop behind them,
             // when it is still).
@@ -117,7 +145,8 @@ public final class WorkspaceTransition {
                 guard generation == self.generation,
                       let screen = NSScreen.screens.first(where: { $0.displayID == displayID }) else { return nil }
                 let overlay = WorkspaceOverlay(screen: screen, scale: scale, scene: before, direction: move.direction,
-                                               live: live, config: self.config, colors: self.colors)
+                                               live: live, departing: plan.departing,
+                                               config: self.config, colors: self.colors)
                 self.overlay = overlay
                 overlay.onFinish = { [weak self, weak overlay] in
                     guard let self else { return }
@@ -142,11 +171,12 @@ public final class WorkspaceTransition {
                                     // macOS doesn't keep a hidden window's blur
                                     // current: the real one shows its old blur
                                     // for a frame or two. Let it catch up under
-                                    // the frozen glass, then cut.
-                                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                                        overlay.dropGlass()
-                                        fade()
-                                    }
+                                    // the frozen glass, then fade — the frozen
+                                    // glass doesn't see the real window, so the
+                                    // two only cross over, and an app that
+                                    // reflowed for its new size (a window that
+                                    // grew) eases into it rather than jumping.
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { fade() }
                                 }
                             }
                         }
@@ -188,9 +218,23 @@ public final class WorkspaceTransition {
 
             AeroSpace.run(command)
 
+            // A window sent away leaves the rest to be laid out again: they
+            // count as landed once they have moved and stopped, and only
+            // where they are now is needed — their pictures carry on.
+            if plan.departing != nil {
+                let origin = CGDisplayBounds(displayID).origin
+                let before = Dictionary(uniqueKeysWithValues: before.windows.map {
+                    ($0.id, $0.frame.offsetBy(dx: origin.x, dy: origin.y))
+                })
+                WindowCapture.waitUntilPlaced(plan.arriving, on: displayID, changedFrom: before)
+                let frames = WindowCapture.frames(of: plan.arriving, on: displayID)
+                DispatchQueue.main.async { overlay.relayout(frames) }
+                return
+            }
+
             // After: the windows aerospace has just put in place, once the
             // slowest of them has landed.
-            WindowCapture.waitUntilPlaced(arriving, on: displayID)
+            WindowCapture.waitUntilPlaced(plan.arriving, on: displayID)
             let opaque = self.opaque
             let after = live
                 ? Pending { await WindowCapture.matted(displayID: displayID, scale: scale, cover: self.cover,
@@ -198,7 +242,8 @@ public final class WorkspaceTransition {
                 : Pending { await WindowCapture.scene(displayID: displayID, scale: scale, background: false) }.value()
             if live, let after { self.learn(after) }
             DispatchQueue.main.async {
-                if let after { overlay.enter(after.windows) } else { overlay.abandon() }
+                guard let after else { return overlay.abandon() }
+                overlay.enter(after.windows)
             }
         }
     }
@@ -292,8 +337,11 @@ final class WorkspaceOverlay: NSPanel {
     /// Where the windows' layers start: after the desktop's picture, if any.
     private var base = 0
 
+    /// `departing`: the one window leaving for another workspace, the rest
+    /// staying to be laid out again (`relayout`) — or nil when they all go
+    /// (a switch).
     init(screen: NSScreen, scale: CGFloat, scene: WindowCapture.Scene, direction: Int, live: Bool,
-         config: WorkspacesConfig, colors: (exit: NSColor, enter: NSColor)) {
+         departing: CGWindowID? = nil, config: WorkspacesConfig, colors: (exit: NSColor, enter: NSColor)) {
         self.width = screen.frame.width
         self.scale = scale
         self.direction = CGFloat(direction)
@@ -335,8 +383,16 @@ final class WorkspaceOverlay: NSPanel {
         let order = Self.leadingFirst(scene.windows, direction: self.direction)
         for shot in scene.windows {
             let slide = Slide(shot: shot, in: view.bounds, scale: scale, glow: colors.exit, config: config)
-            slide.travel = (0, -self.direction * width)
-            slide.delay = Double(order[shot.id] ?? 0) * Self.stagger
+            if let departing {
+                // Off towards the workspace it is going to; the rest stay put.
+                if shot.id == departing {
+                    slide.travel = (0, self.direction * width)
+                    slide.departing = true
+                }
+            } else {
+                slide.travel = (0, -self.direction * width)
+                slide.delay = Double(order[shot.id] ?? 0) * Self.stagger
+            }
             root.addSublayer(slide.layer)
             slides.append(slide)
         }
@@ -399,11 +455,23 @@ final class WorkspaceOverlay: NSPanel {
             let slide = Slide(shot: shot, in: root.bounds, scale: scale, glow: colors.enter, config: config)
             slide.travel = (direction * width, 0)
             slide.delay = elapsed + Double(order[shot.id] ?? 0) * Self.stagger
-            slide.apply(offset: direction * width, speed: 0, width: width)
+            slide.update(width: width)
             root.insertSublayer(slide.layer, at: UInt32(base))
             slides.append(slide)
         }
         CATransaction.commit()
+    }
+
+    /// The windows left behind, laid out again (`frames`, where each is
+    /// now): each grows or shrinks from where it was into place.
+    func relayout(_ frames: [CGWindowID: CGRect]) {
+        guard !finished, !entered else { return }
+        entered = true
+        for slide in slides where !slide.departing {
+            guard let frame = frames[slide.id], frame != slide.home else { continue }
+            slide.resize(to: frame)
+            slide.delay = elapsed
+        }
     }
 
     private var handingOver = false
@@ -428,15 +496,6 @@ final class WorkspaceOverlay: NSPanel {
         for slide in slides where slide.translucent {
             slide.freeze(on: behind, pixels: pixels, display: root.bounds.size)
         }
-        CATransaction.commit()
-        CATransaction.flush()
-    }
-
-    /// Take the translucent windows' pictures away at once.
-    func dropGlass() {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        for slide in slides where slide.translucent { slide.layer.removeFromSuperlayer() }
         CATransaction.commit()
         CATransaction.flush()
     }
@@ -486,18 +545,17 @@ final class WorkspaceOverlay: NSPanel {
             }
             slide.progress.target = 1
             slide.progress.advance(by: dt, spring: spring)
-            let span = slide.travel.to - slide.travel.from
+            let reach = slide.reach
             // Settled by the screen, not the spring: within a couple of points
             // and slow, which the fade out covers. The overlay is a still
             // picture, so every frame it lingers after the windows have landed
             // is a frame of frozen apps — and a spring's tail is long.
-            if abs(span * CGFloat(1 - slide.progress.value)) < 2, abs(span * CGFloat(slide.progress.velocity)) < 120 {
+            if reach * CGFloat(1 - slide.progress.value) < 2, reach * CGFloat(abs(slide.progress.velocity)) < 120 {
                 slide.progress.settle()
             } else {
                 moving = true
             }
-            slide.apply(offset: slide.travel.from + span * CGFloat(slide.progress.value),
-                        speed: span * CGFloat(slide.progress.velocity), width: width)
+            slide.update(width: width)
         }
         CATransaction.commit()
 
@@ -514,19 +572,42 @@ final class WorkspaceOverlay: NSPanel {
 private final class Slide {
     let id: CGWindowID
     let layer = CALayer()
+    /// Rounds the picture's corners, and crops it when the window shrinks.
+    private let clip = CALayer()
     private let picture = CALayer()
+    /// The room a window grows into beyond its picture.
+    private let room = CAShapeLayer()
+    private let shade = CALayer()
     private let ring = CALayer()
     /// A live blur of what's behind, for a translucent window's glass.
     private var glass: CALayer?
     var translucent: Bool { glass != nil }
-    /// Where the window is, in the display's points from its top left.
+    /// Where the window was pictured, in the display's points from its top left.
     private let place: CGRect
+    /// The display's height, for turning those into layer coordinates.
+    private let height: CGFloat
     private let config: WorkspacesConfig
     /// Horizontal offsets from where the window really is: where it sets off
     /// from and where it comes to rest.
     var travel: (from: CGFloat, to: CGFloat) = (0, 0)
+    /// Where the layout around it has moved it to: it grows or shrinks there
+    /// from `place`.
+    private(set) var resized: CGRect?
+    /// On its way to another workspace: it shrinks as it goes.
+    var departing = false
     var delay: Double = 0
     var progress = SpringValue(0)
+
+    /// Where it ends up.
+    var home: CGRect { resized ?? place }
+
+    /// The most it moves, in points: what "close enough" is measured against.
+    var reach: CGFloat {
+        let slide = abs(travel.to - travel.from)
+        guard let resized else { return slide }
+        return max(slide, abs(resized.minX - place.minX), abs(resized.minY - place.minY),
+                   abs(resized.maxX - place.maxX), abs(resized.maxY - place.maxY))
+    }
 
     /// Roughly a macOS window's corner.
     private static let radius: CGFloat = 16
@@ -534,6 +615,7 @@ private final class Slide {
     init(shot: WindowCapture.Shot, in bounds: CGRect, scale: CGFloat, glow: NSColor, config: WorkspacesConfig) {
         self.id = shot.id
         self.place = shot.frame
+        self.height = bounds.height
         self.config = config
         // Shots are measured from the display's top; layers from its bottom.
         // (A layer-hosting view's root ignores `isGeometryFlipped`: set there,
@@ -542,19 +624,22 @@ private final class Slide {
         layer.frame = CGRect(x: shot.frame.minX, y: bounds.height - shot.frame.maxY,
                              width: shot.frame.width, height: shot.frame.height)
 
-        picture.frame = CGRect(origin: .zero, size: shot.frame.size)
+        clip.frame = CGRect(origin: .zero, size: shot.frame.size)
+        clip.cornerRadius = Self.radius
+        clip.cornerCurve = .continuous
+        clip.masksToBounds = true
+        picture.frame = clip.bounds
         picture.contentsScale = scale
         picture.contentsGravity = .resize
-        picture.cornerRadius = Self.radius
-        picture.cornerCurve = .continuous
-        layer.addSublayer(picture)
+        clip.addSublayer(room)
+        clip.addSublayer(picture)
+        layer.addSublayer(clip)
         show(shot)
 
         // The cut-out stops at the window's edge; this stands in for its
         // shadow. Outside it only, like a real window's: under a translucent
         // window a layer's own shadow showed through and darkened the glass.
         let spread: CGFloat = 48
-        let shade = CALayer()
         shade.frame = CGRect(origin: .zero, size: shot.frame.size).insetBy(dx: -spread, dy: -spread)
         let window = CGPath(roundedRect: CGRect(origin: CGPoint(x: spread, y: spread), size: shot.frame.size),
                             cornerWidth: Self.radius, cornerHeight: Self.radius, transform: nil)
@@ -588,18 +673,36 @@ private final class Slide {
     }
 
     func show(_ shot: WindowCapture.Shot) {
+        // Rounded off (`clip`): a picture cut square out of the display leaves
+        // the wallpaper that was in its corners behind.
         picture.contents = shot.image
-        // A picture cut square out of the display is rounded off to leave the
-        // wallpaper that was in its corners behind; a matted one has its own.
-        picture.masksToBounds = !shot.matted
+        // Where a growing translucent window opens up past its picture, its own
+        // tinted background, not bare glass: half of it was lighter than the rest.
+        room.fillColor = shot.translucent ? Matte.background(of: shot.image) : nil
         if shot.translucent, glass == nil, let blur = Self.backdropBlur(radius: config.glassBlur / Self.blurUnits) {
-            blur.frame = picture.frame
+            blur.frame = clip.frame
             blur.cornerRadius = Self.radius
             blur.cornerCurve = .continuous
             blur.masksToBounds = true
-            layer.insertSublayer(blur, below: picture)
+            layer.insertSublayer(blur, below: clip)
             glass = blur
         }
+    }
+
+    /// Grow or shrink into `frame` (the display's points from its top left),
+    /// starting over from where it is.
+    ///
+    /// The picture isn't captured again — an app reflows its content once it
+    /// has its new size, and a terminal caught mid-redraw was blank; the
+    /// hand-over covers the reflow. A translucent window's stays pinned to its
+    /// top left at its own size, cropped as it shrinks, the room it grows into
+    /// opening up as more of its glass; an opaque window's stretches.
+    func resize(to frame: CGRect) {
+        resized = frame
+        progress = SpringValue(0)
+        // The stand-in shadow is drawn for one size; the real one comes back
+        // with the window.
+        shade.isHidden = true
     }
 
     /// The glass, no longer live: the part of `behind` (a picture of a display
@@ -611,13 +714,13 @@ private final class Slide {
         // A margin past the window's edge, so the blur near it has something
         // to blur in rather than fading to nothing.
         let margin = CGFloat(radius) * 3
-        let area = place.insetBy(dx: -margin, dy: -margin).intersection(CGRect(origin: .zero, size: display))
+        let area = home.insetBy(dx: -margin, dy: -margin).intersection(CGRect(origin: .zero, size: display))
         let crop = CGRect(x: area.minX * pixels, y: area.minY * pixels,
                           width: area.width * pixels, height: area.height * pixels).integral
         guard let image = behind.cropping(to: crop) else { return }
         let still = CALayer()
         // In the window's own layer space, which runs bottom-up.
-        still.frame = CGRect(x: area.minX - place.minX, y: place.maxY - area.maxY,
+        still.frame = CGRect(x: area.minX - home.minX, y: home.maxY - area.maxY,
                              width: area.width, height: area.height)
         still.contents = image
         still.contentsGravity = .resize
@@ -660,18 +763,48 @@ private final class Slide {
         return filter
     }
 
-    /// Place the window `offset` points along, moving at `speed` points a
-    /// second across a display `width` wide.
-    func apply(offset: CGFloat, speed: CGFloat, width: CGFloat) {
+    /// Draw the window where its progress has it, on a display `width` wide.
+    func update(width: CGFloat) {
+        let p = CGFloat(progress.value), v = CGFloat(progress.velocity)
+        let span = travel.to - travel.from
         // Speed in screen-widths a second: about 4 at the fastest.
-        let pace = speed / max(width, 1)
-        var transform = CATransform3DMakeTranslation(offset, 0, 0)
-        if config.slant {
+        var pace = span * v / max(width, 1)
+        if let resized {
+            let now = CGRect(x: place.minX + (resized.minX - place.minX) * p,
+                             y: place.minY + (resized.minY - place.minY) * p,
+                             width: place.width + (resized.width - place.width) * p,
+                             height: place.height + (resized.height - place.height) * p)
+            // Layers count up from the bottom; the picture keeps to the top.
+            layer.frame = CGRect(x: now.minX, y: height - now.maxY, width: now.width, height: now.height)
+            let bounds = CGRect(origin: .zero, size: now.size)
+            clip.frame = bounds
+            glass?.frame = bounds
+            ring.frame = bounds
+            // Glass grows as glass; an opaque window has nothing to show in the
+            // new room, so its picture stretches instead.
+            picture.frame = translucent
+                ? CGRect(x: 0, y: now.height - place.height, width: place.width, height: place.height)
+                : bounds
+            let open = CGMutablePath()
+            open.addRect(bounds)
+            open.addRect(picture.frame.intersection(bounds))
+            room.frame = bounds
+            room.path = open
+            room.fillRule = .evenOdd
+            pace = reach * v / max(width, 1)
+        }
+        var transform = CATransform3DMakeTranslation(travel.from + span * p, 0, 0)
+        if config.slant, resized == nil {
             // Lean into the motion, the top running ahead of the bottom.
             transform.m21 = max(-0.07, min(0.07, pace * 0.016))
         }
-        // A little lift off the desktop on the way.
-        let lift = 1 - min(0.035, abs(pace) * 0.009)
+        // A little lift off the desktop on the way; a window leaving for
+        // another workspace shrinks into the distance.
+        var lift = 1 - min(0.035, abs(pace) * 0.009)
+        if departing {
+            lift *= 1 - 0.3 * p
+            layer.opacity = Float(1 - 0.5 * p)
+        }
         transform = CATransform3DScale(transform, lift, lift, 1)
         layer.transform = transform
         ring.opacity = config.glow ? Float(min(1, abs(pace) * 0.45)) : 0

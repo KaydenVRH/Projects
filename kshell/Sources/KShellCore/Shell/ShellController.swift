@@ -254,6 +254,7 @@ public final class ShellController {
             NotificationStore.shared.ingest([item])
         })
         eventTokens.append(bus.observe("workspace") { [weak self] request in self?.workspaceTransition?.request(request) })
+        eventTokens.append(bus.observe("workspace_move") { [weak self] target in self?.workspaceTransition?.move(target) })
         eventTokens.append(bus.observe("claude_toggle") { [weak self] _ in self?.claudeMenu?.toggle() })
         eventTokens.append(bus.observe("claude_open") { [weak self] _ in self?.claudeMenu?.show() })
         eventTokens.append(bus.observe("claude_close") { [weak self] _ in self?.claudeMenu?.hide() })

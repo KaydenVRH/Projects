@@ -55,6 +55,42 @@ enum Matte {
 
     private static let context = CIContext(options: [.workingColorSpace: NSNull(), .outputColorSpace: NSNull()])
 
+    /// A window's own background, read off a matted picture of it: what a
+    /// translucent window looks like where it has nothing drawn. From points
+    /// just inside its right and bottom edges, past most content; the median,
+    /// so a stray line of text there doesn't decide it.
+    static func background(of image: CGImage) -> CGColor? {
+        let width = image.width, height = image.height
+        guard width > 64, height > 64 else { return nil }
+        let inset = 24
+        var points: [(Int, Int)] = []
+        for step in 1...7 {
+            points.append((width - inset, height * step / 8))
+            points.append((width * step / 8, height - inset))
+        }
+        var samples: [[UInt8]] = []
+        for (x, y) in points {
+            guard let one = image.cropping(to: CGRect(x: x, y: y, width: 1, height: 1)) else { continue }
+            var rgba = [UInt8](repeating: 0, count: 4)
+            let drawn: Bool = rgba.withUnsafeMutableBytes { raw in
+                guard let context = CGContext(data: raw.baseAddress, width: 1, height: 1, bitsPerComponent: 8,
+                                              bytesPerRow: 4, space: space, bitmapInfo: bitmapInfo) else { return false }
+                context.draw(one, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+                return true
+            }
+            if drawn { samples.append(rgba) }
+        }
+        guard !samples.isEmpty else { return nil }
+        let sorted = samples.sorted { Int($0[0]) + Int($0[1]) + Int($0[2]) < Int($1[0]) + Int($1[1]) + Int($1[2]) }
+        let pixel = sorted[sorted.count / 2]
+        let alpha = CGFloat(pixel[3]) / 255
+        guard alpha > 0 else { return CGColor(red: 0, green: 0, blue: 0, alpha: 0) }
+        // Premultiplied in the picture; a colour wants it straight.
+        return CGColor(colorSpace: image.colorSpace ?? space,
+                       components: [CGFloat(pixel[0]) / 255 / alpha, CGFloat(pixel[1]) / 255 / alpha,
+                                    CGFloat(pixel[2]) / 255 / alpha, alpha])
+    }
+
     private static let space = CGColorSpaceCreateDeviceRGB()
     private static let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue
 

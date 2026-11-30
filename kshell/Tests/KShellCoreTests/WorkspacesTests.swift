@@ -86,6 +86,16 @@ final class WorkspacesTests: XCTestCase {
                        WorkspaceMove(from: "3", to: "4", screen: 2, direction: 1))
     }
 
+    func testMovingAWindowHeadsTowardsItsWorkspace() {
+        XCTAssertEqual(WorkspaceMove.plan(moving: "7", workspaces: nine),
+                       WorkspaceMove(from: "3", to: "7", screen: 1, direction: 1))
+        XCTAssertEqual(WorkspaceMove.plan(moving: "1", workspaces: nine)?.direction, -1)
+        // A workspace that doesn't exist yet: off to the right.
+        XCTAssertEqual(WorkspaceMove.plan(moving: "web", workspaces: nine)?.direction, 1)
+        // Nowhere to go.
+        XCTAssertNil(WorkspaceMove.plan(moving: "3", workspaces: nine))
+    }
+
     func testRequestsMapToAerospaceCommands() {
         XCTAssertEqual(AeroSpace.command(for: "4"), ["workspace", "4"])
         XCTAssertEqual(AeroSpace.command(for: "next"), ["workspace", "--wrap-around", "next"])
@@ -128,5 +138,13 @@ final class WorkspacesTests: XCTestCase {
         let matte = Matte.extract(black: solid, white: solid, rect: CGRect(x: 0, y: 0, width: 8, height: 4))!
         XCTAssertFalse(matte.translucent)
         XCTAssertEqual(firstPixel(matte.image), [200, 10, 10, 255])
+    }
+
+    func testMatteBackgroundIsTheWindowsOwnTint() {
+        // Half-opaque (60, 80, 100), premultiplied.
+        let image = flat([30, 40, 50, 128], width: 200, height: 120)
+        let colour = Matte.background(of: image)!
+        XCTAssertEqual(colour.alpha, 128.0 / 255, accuracy: 0.01)
+        XCTAssertEqual(colour.components![0], 60.0 / 255, accuracy: 0.02)
     }
 }
