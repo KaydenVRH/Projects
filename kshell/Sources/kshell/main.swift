@@ -9,7 +9,7 @@ let arguments = CommandLine.arguments
 // checks in with the WindowServer as an app carrying the shell's own bundle
 // id, right as the shell is asking to take the keyboard — and the shell's
 // panels came up without it.
-let messaging: Set<String> = ["trigger", "reload", "notify", "notifications", "notification", "theme",
+let messaging: Set<String> = ["trigger", "reload", "notify", "notifications", "notification", "theme", "workspace",
                               "--version", "-v", "--help", "-h"]
 if arguments.count < 2 || !messaging.contains(arguments[1]) {
     // `.accessory` = no Dock icon, no app menu — a background "shell" process.
@@ -37,6 +37,8 @@ if arguments.count >= 2 {
           kshell reload                       reload the config
           kshell theme                        list configured themes
           kshell theme <name>                 apply a theme (kitty/nvim/kshell/wallpaper)
+          kshell workspace <name>             switch aerospace workspace, animated
+                                              (or next | prev | back-and-forth)
           kshell notify <title> [body]        post a notification to the shell
                                               [--app=NAME] [--bundle=ID] [--action=CMD]
           kshell notifications                open the notification centre
@@ -130,6 +132,15 @@ if arguments.count >= 2 {
         guard !line.isEmpty else { fail("usage: kshell trigger <event> [payload]") }
         guard IPCClient.send(line) else {
             fail("kshell: no running instance to receive '\(line)' — is the kshell bar running?", code: 1)
+        }
+        exit(0)
+
+    case "workspace":
+        guard arguments.count == 3 else { fail("usage: kshell workspace <name|next|prev|back-and-forth>") }
+        // Bound to the workspace keys: with no shell to animate it, switch
+        // anyway rather than leave the keys dead.
+        if !IPCClient.send("workspace " + arguments[2]) {
+            AeroSpace.run(AeroSpace.command(for: arguments[2]))
         }
         exit(0)
 

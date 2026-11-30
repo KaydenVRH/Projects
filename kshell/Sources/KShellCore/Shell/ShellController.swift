@@ -48,6 +48,8 @@ public final class ShellController {
     private var bluetoothMenu: BluetoothMenu?
     /// The conversation with Claude Code (alt-c); its session outlives the menu.
     private var claudeMenu: ClaudeMenu?
+    /// Workspace switches, animated (`kshell workspace <name>`).
+    private var workspaceTransition: WorkspaceTransition?
     private var notificationCentre: NotificationCentre?
     private var notificationToast: NotificationToast?
     private var macNotifications: MacNotificationWatcher?
@@ -73,6 +75,7 @@ public final class ShellController {
         makeMusicLauncher()
         makeNotifications()
         makeBluetoothMenu()
+        makeWorkspaceTransition()
         ClipboardHistory.shared.start()
         BarScroll.start()
         subscribeToEvents()
@@ -105,6 +108,7 @@ public final class ShellController {
             self.makeMusicLauncher()
             self.makeNotifications()
             self.makeBluetoothMenu()
+            self.makeWorkspaceTransition()
             self.rebuildBars()
         }
     }
@@ -125,6 +129,8 @@ public final class ShellController {
         bluetoothMenu = nil
         claudeMenu?.hide(animated: false)
         ClaudeSession.shared.stop()
+        workspaceTransition?.stop()
+        workspaceTransition = nil
         notificationCentre?.hide(animated: false)
         notificationCentre = nil
         notificationToast?.dismissNow()
@@ -247,6 +253,7 @@ public final class ShellController {
             guard let item = KShellNotification.parse(payload: payload) else { return }
             NotificationStore.shared.ingest([item])
         })
+        eventTokens.append(bus.observe("workspace") { [weak self] request in self?.workspaceTransition?.request(request) })
         eventTokens.append(bus.observe("claude_toggle") { [weak self] _ in self?.claudeMenu?.toggle() })
         eventTokens.append(bus.observe("claude_open") { [weak self] _ in self?.claudeMenu?.show() })
         eventTokens.append(bus.observe("claude_close") { [weak self] _ in self?.claudeMenu?.hide() })
@@ -297,6 +304,17 @@ public final class ShellController {
     }
 
     /// Build the Bluetooth menu, or tear it down when it is switched off.
+    private func makeWorkspaceTransition() {
+        let config = loader.config
+        if let workspaceTransition {
+            workspaceTransition.update(config: config.workspaces, theme: config.theme)
+        } else {
+            let transition = WorkspaceTransition(config: config.workspaces, theme: config.theme)
+            transition.start()
+            workspaceTransition = transition
+        }
+    }
+
     private func makeBluetoothMenu() {
         guard loader.config.bluetooth.enabled else {
             bluetoothMenu?.hide(animated: false)

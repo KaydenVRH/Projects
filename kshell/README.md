@@ -154,6 +154,46 @@ exec-on-workspace-change = ['/bin/bash', '-c',
   'kshell trigger aerospace_workspace_change FOCUSED_WORKSPACE=$AEROSPACE_FOCUSED_WORKSPACE']
 ```
 
+## Workspace transitions (`[workspaces]`)
+
+aerospace switches a workspace in one frame: the old windows jump to a corner,
+the new ones jump into place. Route the switch through kshell and the windows
+slide instead: the old workspace slides out to one side and the new one comes
+in from the other, over a wallpaper that stays still. Windows lean into the
+motion and their edges glow in the theme's colours while they move.
+
+```toml
+# ~/.aerospace.toml
+alt-1   = 'exec-and-forget $HOME/.local/bin/kshell workspace 1'
+alt-tab = 'exec-and-forget $HOME/.local/bin/kshell workspace back-and-forth'
+```
+
+`kshell workspace` takes a workspace name, `next`, `prev` or `back-and-forth`.
+Clicking or scrolling the `workspaces` widget goes the same way. If kshell
+isn't running, the command runs aerospace itself, so the keys never go dead.
+
+```toml
+[workspaces]
+transition = "slide"   # slide | none
+duration   = 0.42      # seconds for a window to settle
+glow       = true      # neon edges while moving
+slant      = true      # lean into the motion
+```
+
+How it works: macOS gives no other app the compositor, so a window manager
+can only place windows, and they jump. kshell covers the display with a picture
+of it (ScreenCaptureKit, leaving out its own bar and frame, which stay live on
+top), has aerospace switch underneath, waits for the new windows to land, and
+takes a picture of those. Each window is cut out of a picture of the whole
+display, so translucent windows keep the blur behind them. The pictures slide,
+and when they come to rest the overlay fades into the real windows, which by
+then are in exactly those positions.
+
+Needs **Screen Recording** permission for kshell (macOS asks the first time).
+Without it, with Reduce Motion on, or for a workspace that is already showing
+on another display, it switches without the animation. Motion starts about
+75 ms after the key.
+
 ## Panels & launchers
 
 `OverlayPanel` is a reusable, key-capable panel that grows out of a screen edge;
@@ -947,6 +987,7 @@ kshell trigger <event> [payload]   # push an event (IPC)
 kshell reload                      # reload the config
 kshell notify <title> [body]       # post a notification into the shell
 kshell notifications               # open the notification centre
+kshell workspace <name>            # switch aerospace workspace, animated
 kshell --diagnose                  # screens, notch, sensors
 kshell --version | --help
 ```

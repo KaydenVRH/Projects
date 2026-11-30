@@ -8,6 +8,9 @@ import AppKit
 /// launchers. Everything the shell owns therefore sits in 17…20 — above ordinary
 /// and floating windows (0…8), below the notifications and the menu bar (24).
 enum WindowLevel {
+    /// A workspace switch in flight: over every ordinary window, under the
+    /// rest of the shell.
+    static let transition = NSWindow.Level(rawValue: 16)
     /// The desktop visualiser, when it is in overlay mode.
     static let visualiser = NSWindow.Level(rawValue: 17)
     /// The frame's surface: the border itself, and the glass the bar sits on.

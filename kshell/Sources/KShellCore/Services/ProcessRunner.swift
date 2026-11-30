@@ -65,9 +65,16 @@ public final class ProcessRunner {
     /// for ever — and the pipe is drained off the calling thread, so a child that
     /// fills it cannot deadlock the caller before the timeout can fire.
     static func runBounded(command: String, timeout: TimeInterval) -> String {
+        runBounded(executable: "/bin/zsh", arguments: ["-lc", command], timeout: timeout)
+    }
+
+    /// The same, for a program run directly rather than through a login shell —
+    /// for calls something is waiting on, where `zsh -l` alone costs more than
+    /// the command.
+    static func runBounded(executable: String, arguments: [String], timeout: TimeInterval) -> String {
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/zsh")
-        process.arguments = ["-lc", command]
+        process.executableURL = URL(fileURLWithPath: executable)
+        process.arguments = arguments
         let stdout = Pipe()
         process.standardOutput = stdout
         process.standardError = FileHandle.nullDevice

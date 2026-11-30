@@ -15,6 +15,20 @@ final class ConfigTests: XCTestCase {
         XCTAssertFalse(FullscreenWatch.covers(CGRect(x: 10, y: 10, width: 980, height: 780), screen))
         XCTAssertFalse(FullscreenWatch.covers(CGRect(x: 0, y: 0, width: 1000, height: 700), screen))
     }
+    func testWorkspacesSection() throws {
+        XCTAssertTrue(try ShellConfig.parse(toml: "").workspaces.animated)
+        let config = try ShellConfig.parse(toml: """
+        [workspaces]
+        transition = "None"
+        duration = 9
+        glow = false
+        """).workspaces
+        XCTAssertFalse(config.animated)
+        XCTAssertEqual(config.duration, 2)  // clamped
+        XCTAssertFalse(config.glow)
+        XCTAssertTrue(config.slant)
+    }
+
     func testMusicHelpers() {
         // The downloader parses yt-dlp's progress lines.
         XCTAssertEqual(MusicDownloads.percent(in: "[download]  42.5% of 5.26MiB at 9MiB/s"), 0.425)

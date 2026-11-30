@@ -262,6 +262,22 @@ public struct DashboardConfig {
     public init() {}
 }
 
+public struct WorkspacesConfig {
+    /// `slide` animates switches made through `kshell workspace`; `none`
+    /// just switches.
+    public var transition: String = "slide"
+    /// Seconds for a window's slide to settle (the spring's response).
+    public var duration: Double = 0.42
+    /// Windows' edges light up in the theme's colours while they move.
+    public var glow: Bool = true
+    /// Windows lean into the motion.
+    public var slant: Bool = true
+
+    public var animated: Bool { transition != "none" }
+
+    public init() {}
+}
+
 public struct BluetoothConfig {
     /// Whether the menu is built (and its events answered) at all.
     public var enabled: Bool = true
@@ -315,6 +331,8 @@ public struct ShellConfig {
     public var bluetooth: BluetoothConfig
     /// The dashboard.
     public var dashboard: DashboardConfig
+    /// Workspace switches.
+    public var workspaces: WorkspacesConfig
 
     public init(
         bar: BarConfig = BarConfig(),
@@ -335,7 +353,8 @@ public struct ShellConfig {
         visualiser: VisualiserConfig = VisualiserConfig(),
         notifications: NotificationsConfig = NotificationsConfig(),
         bluetooth: BluetoothConfig = BluetoothConfig(),
-        dashboard: DashboardConfig = DashboardConfig()
+        dashboard: DashboardConfig = DashboardConfig(),
+        workspaces: WorkspacesConfig = WorkspacesConfig()
     ) {
         self.bar = bar
         self.theme = theme
@@ -352,6 +371,7 @@ public struct ShellConfig {
         self.notifications = notifications
         self.bluetooth = bluetooth
         self.dashboard = dashboard
+        self.workspaces = workspaces
     }
 
     public static func parse(toml text: String) throws -> ShellConfig {
@@ -505,6 +525,13 @@ public struct ShellConfig {
                 if !roots.isEmpty { dashboard.repos = roots }
             }
         }
+        var workspaces = WorkspacesConfig()
+        if let table = root.table("workspaces") {
+            if let v = table.string("transition") { workspaces.transition = v.lowercased() }
+            if let v = table.number("duration") { workspaces.duration = min(max(v, 0.1), 2) }
+            if let v = table.bool("glow") { workspaces.glow = v }
+            if let v = table.bool("slant") { workspaces.slant = v }
+        }
         return ShellConfig(
             bar: bar,
             theme: theme,
@@ -520,7 +547,8 @@ public struct ShellConfig {
             visualiser: visualiser,
             notifications: notifications,
             bluetooth: bluetooth,
-            dashboard: dashboard
+            dashboard: dashboard,
+            workspaces: workspaces
         )
     }
 
