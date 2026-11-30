@@ -183,6 +183,8 @@ final class SlateFlight {
     private let clock: SlateSky.Clock
     let slate: SlateSky.Slate
     private let body = CALayer()
+    /// The glass and the flare, under the slate's outline: one mask for both.
+    private let face = CALayer()
     private let glass = CAGradientLayer()
     private let shape = CAShapeLayer()
     private let rim = CAShapeLayer()
@@ -245,14 +247,19 @@ final class SlateFlight {
         outline.addPath(box.subtracting(disc))
         body.shadowPath = outline
 
+        // Masks cost a pass of their own every frame the slate moves: one, for
+        // the glass and the flare together, and nothing else masked.
+        face.frame = body.bounds
+        shape.path = outline
+        face.mask = shape
+        body.addSublayer(face)
+
         glass.frame = body.bounds
         glass.colors = [NSColor(red: 0.034, green: 0.042, blue: 0.074, alpha: 0.92).cgColor,
                         NSColor(red: 0.085, green: 0.094, blue: 0.135, alpha: 0.92).cgColor]
         glass.startPoint = CGPoint(x: 0.5, y: 0)
         glass.endPoint = CGPoint(x: 0.5, y: 1)
-        shape.path = outline
-        glass.mask = shape
-        body.addSublayer(glass)
+        face.addSublayer(glass)
 
         // what's on it, faint behind the glass
         let (lines, golds) = inkPaths(k: k, pt: pt)
@@ -276,19 +283,19 @@ final class SlateFlight {
         rim.shadowRadius = 4
         rim.shadowOpacity = 0.7
         rim.shadowOffset = .zero
+        // its glow from the line's own shape, not worked out from its pixels
+        // every frame
+        rim.shadowPath = outline.copy(strokingWithWidth: 1, lineCap: .butt, lineJoin: .miter, miterLimit: 10)
         body.addSublayer(rim)
 
-        // the bite's edge is the moon's limb: gold
+        // the bite's edge is the moon's limb: gold — the circle's line, cut to
+        // the box as a shape rather than masked
         let arc = CGMutablePath()
         arc.addEllipse(in: CGRect(x: biteCentre.x - rb * k, y: biteCentre.y - rb * k, width: rb * k * 2, height: rb * k * 2))
-        let clip = CAShapeLayer()
-        clip.path = box
         limb.frame = body.bounds
-        limb.path = arc
-        limb.fillColor = nil
-        limb.strokeColor = Eclipse.gold.cgColor
-        limb.lineWidth = 1.3
-        limb.mask = clip
+        limb.path = arc.copy(strokingWithWidth: 1.3, lineCap: .butt, lineJoin: .miter, miterLimit: 10).intersection(box)
+        limb.fillColor = Eclipse.gold.cgColor
+        limb.strokeColor = nil
         body.addSublayer(limb)
 
         // a wash of gold light across it as it arrives
@@ -298,11 +305,8 @@ final class SlateFlight {
         flare.locations = [0, 0.45, 0.5, 1]
         flare.startPoint = CGPoint(x: 0, y: 1)
         flare.endPoint = CGPoint(x: 1, y: 0)
-        let flareMask = CAShapeLayer()
-        flareMask.path = outline
-        flare.mask = flareMask
         flare.opacity = 0
-        body.addSublayer(flare)
+        face.addSublayer(flare)
     }
 
     /// The slate's contents, as the shader draws them: a header with a gold
@@ -392,64 +396,116 @@ final class SlateFlight {
     }
 
     private func animate(_ layer: CALayer, _ key: String, values: [Any], times: [NSNumber],
-                         duration: Double, timing: [CAMediaTimingFunction]? = nil) {
+                         duration: Double, begin: CFTimeInterval = 0) {
         let a = CAKeyframeAnimation(keyPath: key)
         a.values = values
         a.keyTimes = times
         a.duration = duration
-        a.timingFunctions = timing
-        a.fillMode = .forwards
+        a.beginTime = begin
+        a.fillMode = .both
         a.isRemovedOnCompletion = false
         layer.add(a, forKey: key)
     }
+
+    /// One leg of a journey's keyframes. Motion passes through its middle
+    /// values without stopping at them (`cubic`); fades go straight.
+    private func track(_ key: String, _ values: [Any], _ times: [NSNumber], cubic: Bool = true) -> CAKeyframeAnimation {
+        let a = CAKeyframeAnimation(keyPath: key)
+        a.values = values
+        a.keyTimes = times
+        a.calculationMode = cubic ? .cubic : .linear
+        return a
+    }
+
+    /// The way it goes: a curve from `from` to `to`, at an even pace along it.
+    private func route(_ from: CGPoint, _ c1: CGPoint, _ c2: CGPoint, _ to: CGPoint) -> CAKeyframeAnimation {
+        let path = CGMutablePath()
+        path.move(to: from)
+        path.addCurve(to: to, control1: c1, control2: c2)
+        let a = CAKeyframeAnimation(keyPath: "position")
+        a.path = path
+        a.calculationMode = .paced
+        return a
+    }
+
+    /// The tracks as one journey on a single curve of speed, `timing`: they
+    /// share its clock, so the slate never slows to a stop at a keyframe and
+    /// sets off again.
+    private func journey(_ tracks: [CAKeyframeAnimation], duration: Double, begin: CFTimeInterval,
+                         timing: CAMediaTimingFunction, on layer: CALayer, key: String) {
+        for track in tracks { track.duration = duration }
+        let group = CAAnimationGroup()
+        group.animations = tracks
+        group.duration = duration
+        group.beginTime = begin
+        group.timingFunction = timing
+        group.fillMode = .both
+        group.isRemovedOnCompletion = false
+        layer.add(group, forKey: key)
+    }
+
+    /// The copy's window takes a frame or two to come up the first time; the
+    /// flight starts after that, not during it.
+    static let lead: Double = 0.034
 
     /// Lift the slate out of the sky and fly it forward until it covers
     /// `rect` — the menu, about to show beneath it.
     func pullForward(to rect: CGRect) {
         let t = SlateSky.time(clock)
-        // the wallpaper lets go of it as the copy takes its place
-        SlateSky.pull(slate, hide: t + 0.02)
+        let lead = Self.lead
+        // the copy is up before the wallpaper lets go of it, so the slate is
+        // never missing for a frame (nor dimmed, half faded in)
+        SlateSky.pull(slate, hide: t + Float(lead) + 0.03)
         panel.orderFrontRegardless()
+        let now = CACurrentMediaTime()
+        let begin = now + lead
 
         let start = body.position
         let tilt = slate.tilt
-        let (end, flat) = pose(over: rect)
-        // first it lifts off the sky — a touch bigger, turning toward us —
-        // then it sweeps up to the front
-        let lift = CATransform3DScale(CATransform3DMakeRotation(tilt * 0.4, 0, 0, 1), 1.12, 1.12, 1)
-        let ease = CAMediaTimingFunction(controlPoints: 0.3, 0, 0.2, 1)
-        let swoop = CAMediaTimingFunction(controlPoints: 0.55, 0, 0.15, 1)
+        let (end, _) = pose(over: rect)
+        let sx = rect.width / max(slate.half.width * 2, 1)
+        let sy = rect.height / max(slate.half.height * 2, 1)
         let total = Self.flight
-        animate(body, "transform", values: [body.transform, lift, flat].map { NSValue(caTransform3D: $0) },
-                times: [0, 0.2, 1], duration: total, timing: [ease, swoop])
-        let rise = CGPoint(x: start.x + (end.x - start.x) * 0.05, y: start.y + 10)
-        animate(body, "position", values: [start, rise, end].map { NSValue(point: $0) },
-                times: [0, 0.2, 1], duration: total, timing: [ease, swoop])
-        animate(body, "shadowOpacity", values: [0, 0.35, 0.6], times: [0, 0.2, 1], duration: total)
-        animate(body, "shadowRadius", values: [6, 14, 30], times: [0, 0.2, 1], duration: total)
-        animate(body, "opacity", values: [0, 1, 1], times: [0, 0.06, 1], duration: total)
-        // as it arrives, the light rolls over it — and it gives way to the menu
-        animate(flare, "opacity", values: [0, 0, 1, 0], times: [0, 0.7, 0.85, 1], duration: total + 0.18)
-        animate(flare, "locations", values: [[-0.3, -0.05, 0, 0.3], [-0.3, -0.05, 0, 0.3], [0.7, 0.95, 1, 1.3]],
-                times: [0, 0.7, 1], duration: total + 0.18)
-        let fade = CABasicAnimation(keyPath: "opacity")
-        fade.fromValue = 1
-        fade.toValue = 0
-        fade.beginTime = CACurrentMediaTime() + total - 0.04
-        fade.duration = 0.2
-        fade.fillMode = .both
-        fade.isRemovedOnCompletion = false
+        // It lifts off the sky — a touch bigger, turning toward us — and
+        // sweeps up to the front, all one movement: gentle away, long and
+        // soft into place.
+        let times: [NSNumber] = [0, 0.22, 1]
+        let rise = CGPoint(x: start.x, y: start.y + 34)
+        let approach = CGPoint(x: end.x - (end.x - start.x) * 0.18, y: end.y - (end.y - start.y) * 0.18)
+        journey([
+            route(start, rise, approach, end),
+            track("transform.rotation.z", [tilt, tilt * 0.4, 0], times),
+            track("transform.scale.x", [1, 1.12, sx], times),
+            track("transform.scale.y", [1, 1.12, sy], times),
+            track("shadowOpacity", [0, 0.35, 0.6], times),
+            track("shadowRadius", [6, 14, 30], times),
+        ], duration: total, begin: begin, timing: CAMediaTimingFunction(controlPoints: 0.42, 0, 0.12, 1),
+           on: body, key: "flight")
         // the contents stretch with the flight; they go first, so what's left
         // to cross into the menu is clean glass and light
         for layer in [ink, inkGold] {
-            animate(layer, "opacity", values: [1, 1, 0], times: [0, 0.45, 0.8], duration: total)
+            journey([track("opacity", [1, 1, 0], [0, 0.4, 0.75], cubic: false)], duration: total, begin: begin,
+                    timing: CAMediaTimingFunction(name: .linear), on: layer, key: "flight")
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + total - 0.04) { [weak self] in
-            self?.body.add(fade, forKey: "giveWay")
-        }
+        // in at once as it comes up; as it arrives the light rolls over it,
+        // and it gives way to the menu
+        animate(body, "opacity", values: [0, 1], times: [0, 1], duration: 0.03, begin: begin)
+        animate(flare, "opacity", values: [0, 0, 1, 0], times: [0, 0.7, 0.85, 1], duration: total + 0.18, begin: begin)
+        animate(flare, "locations", values: [[-0.3, -0.05, 0, 0.3], [-0.3, -0.05, 0, 0.3], [0.7, 0.95, 1, 1.3]],
+                times: [0, 0.7, 1], duration: total + 0.18, begin: begin)
+        // added now, timed by the render server: a busy main thread (the menu
+        // being built) can't make it late
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 1
+        fade.toValue = 0
+        fade.beginTime = begin + total - 0.04
+        fade.duration = 0.2
+        fade.fillMode = .forwards
+        fade.isRemovedOnCompletion = false
+        body.add(fade, forKey: "giveWay")
         // a screen-sized window, even an empty one, costs a composite whenever
         // anything under it moves: off screen until the slate is needed again
-        DispatchQueue.main.asyncAfter(deadline: .now() + total + 0.3) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + lead + total + 0.3) { [weak self] in
             guard let self, self.body.animation(forKey: "giveWay") != nil else { return }
             self.panel.orderOut(nil)
         }
@@ -470,24 +526,32 @@ final class SlateFlight {
         body.removeAllAnimations()
         flare.removeAllAnimations()
         for layer in [ink, inkGold] { layer.removeAllAnimations() }
-        let (start, flat) = pose(over: rect)
+        let (start, _) = pose(over: rect)
         let end = local(home.centre)
-        let tilted = CATransform3DMakeRotation(home.tilt, 0, 0, 1)
-        let ease = CAMediaTimingFunction(controlPoints: 0.45, 0, 0.75, 1)
-        let settle = CAMediaTimingFunction(controlPoints: 0.2, 0.6, 0.3, 1)
-        let dip = CATransform3DScale(CATransform3DMakeRotation(home.tilt * 0.5, 0, 0, 1), 1.1, 1.1, 1)
-        let near = CGPoint(x: end.x, y: end.y + 8)
-        animate(body, "transform", values: [flat, flat, dip, tilted].map { NSValue(caTransform3D: $0) },
-                times: [0, 0.12, 0.82, 1], duration: total, timing: [ease, ease, settle])
-        animate(body, "position", values: [start, start, near, end].map { NSValue(point: $0) },
-                times: [0, 0.12, 0.82, 1], duration: total, timing: [ease, ease, settle])
-        animate(body, "shadowOpacity", values: [0.6, 0.6, 0.2, 0], times: [0, 0.12, 0.82, 1], duration: total)
-        animate(body, "shadowRadius", values: [30, 30, 10, 6], times: [0, 0.12, 0.82, 1], duration: total)
+        let sx = rect.width / max(slate.half.width * 2, 1)
+        let sy = rect.height / max(slate.half.height * 2, 1)
+        let now = CACurrentMediaTime()
+        // It waits over the menu while the menu fades into it, then goes back
+        // in one movement: quick away, dipping a little as it drops into the
+        // sky, and settling where its place has drifted to.
+        let hold = total * 0.12
+        let times: [NSNumber] = [0, 0.8, 1]
+        let away = CGPoint(x: start.x + (end.x - start.x) * 0.3, y: start.y + (end.y - start.y) * 0.3)
+        let above = CGPoint(x: end.x, y: end.y + 22)
+        journey([
+            route(start, away, above, end),
+            track("transform.rotation.z", [0, home.tilt * 0.5, home.tilt], times),
+            track("transform.scale.x", [sx, 1.1, 1], times),
+            track("transform.scale.y", [sy, 1.1, 1], times),
+            track("shadowOpacity", [0.6, 0.2, 0], times),
+            track("shadowRadius", [30, 10, 6], times),
+        ], duration: total - hold, begin: now + hold, timing: CAMediaTimingFunction(controlPoints: 0.5, 0, 0.2, 1),
+           on: body, key: "flight")
         // the menu goes as the slate's glass comes up under it, and the slate
         // melts back into the sky as it lands
-        animate(body, "opacity", values: [0, 1, 1, 0], times: [0, 0.12, 0.88, 1], duration: total + 0.12)
+        animate(body, "opacity", values: [0, 1, 1, 0], times: [0, 0.12, 0.88, 1], duration: total + 0.12, begin: now)
         for layer in [ink, inkGold] {
-            animate(layer, "opacity", values: [0, 0, 1, 1], times: [0, 0.3, 0.7, 1], duration: total)
+            animate(layer, "opacity", values: [0, 0, 1, 1], times: [0, 0.3, 0.7, 1], duration: total, begin: now)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + total + 0.14) { [weak self] in
             self?.panel.orderOut(nil)
@@ -578,7 +642,7 @@ final class EclipseSlateMotion: PanelTimeline {
     private func step(_ dt: Double) -> Bool {
         t += dt
         var done = false
-        let arrive = flight == nil && !pending ? 0 : SlateFlight.flight - 0.06
+        let arrive = flight == nil && !pending ? 0 : SlateFlight.lead + SlateFlight.flight - 0.06
         if opening {
             shown = CGFloat(Self.smooth((t - arrive) / 0.2))
             bloom = CGFloat(0.28 * sin(.pi * min(1, max(0, (t - arrive) / 0.4))))
