@@ -1,6 +1,29 @@
 import AppKit
 import SwiftUI
 
+/// The one menu that's open. Opening another closes it first, so two never
+/// sit on top of each other fighting over the keyboard. Every launcher and
+/// menu goes through `OverlayLauncher`, which reports here; the media centre
+/// and the media island, which open their own way, report here too.
+enum OpenMenu {
+    private static var current: (owner: ObjectIdentifier, close: () -> Void)?
+
+    /// `owner` is opening; whatever else is open closes.
+    static func opening(_ owner: AnyObject, close: @escaping () -> Void) {
+        let id = ObjectIdentifier(owner)
+        if let open = current, open.owner != id {
+            current = nil
+            open.close()
+        }
+        current = (id, close)
+    }
+
+    /// `owner` has closed.
+    static func closed(_ owner: AnyObject) {
+        if current?.owner == ObjectIdentifier(owner) { current = nil }
+    }
+}
+
 /// Manages a themed overlay panel: one that grows out of a screen edge, or a
 /// centred menu. Used by every launcher and menu.
 final class OverlayLauncher {
@@ -64,6 +87,7 @@ final class OverlayLauncher {
             ?? NSScreen.main
             ?? NSScreen.screens.first else { return }
 
+        OpenMenu.opening(self) { [weak self] in self?.hide() }
         isVisible = true
         var style = viewModel.panelStyle(for: edge)
         if centered {
@@ -91,6 +115,7 @@ final class OverlayLauncher {
     func hide(animated: Bool = true) {
         guard isVisible else { return }
         isVisible = false
+        OpenMenu.closed(self)
         let current = panel
         panel = nil
         current?.hide(animated: animated)

@@ -43,18 +43,16 @@ public final class MusicPanel {
             }
         )
         MusicDownloads.shared.onDownloadFinished = { [weak library] in library?.refresh() }
+        // The card's spectrum needs the analyser, visualiser or not — set on
+        // the overlay, so it's let go however the panel closes (opening
+        // another menu closes it too).
+        overlay.onShow = { MusicPlayer.shared.spectrumWatched = true }
+        overlay.onHide = { MusicPlayer.shared.spectrumWatched = false }
     }
 
     public func toggle() { visible ? hide() : show() }
-    public func show(animated: Bool = true) {
-        // The card's spectrum needs the analyser, visualiser or not.
-        MusicPlayer.shared.spectrumWatched = true
-        overlay.show(animated: animated)
-    }
-    public func hide(animated: Bool = true) {
-        MusicPlayer.shared.spectrumWatched = false
-        overlay.hide(animated: animated)
-    }
+    public func show(animated: Bool = true) { overlay.show(animated: animated) }
+    public func hide(animated: Bool = true) { overlay.hide(animated: animated) }
     public var visible: Bool { overlay.visible }
 }
 

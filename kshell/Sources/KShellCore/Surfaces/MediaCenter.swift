@@ -32,6 +32,7 @@ public final class MediaCenter {
 
     public func show(animated: Bool = true) {
         guard !isOpen, let bar = barProvider() else { return }
+        OpenMenu.opening(self) { [weak self] in self?.hide() }
         isOpen = true
         host = bar
         // Poll only while the centre is on screen.
@@ -50,6 +51,7 @@ public final class MediaCenter {
     public func hide(animated: Bool = true) {
         guard isOpen, let bar = host else { return }
         isOpen = false
+        OpenMenu.closed(self)
         monitor.stop()
         bar.setSheetHeight(0, animated: animated)
         host = nil

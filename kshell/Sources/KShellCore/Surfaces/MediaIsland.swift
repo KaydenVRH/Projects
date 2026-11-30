@@ -705,6 +705,7 @@ public final class MediaIsland {
 
     public func show(animated: Bool = true) {
         guard !isOpen, let bar = bar() else { return }
+        OpenMenu.opening(self) { [weak self] in self?.hide() }
         isOpen = true
         monitor.start()
 
@@ -734,6 +735,7 @@ public final class MediaIsland {
     public func hide(animated: Bool = true) {
         guard isOpen else { return }
         isOpen = false
+        OpenMenu.closed(self)
         monitor.stop()
         let current = panel
         panel = nil
