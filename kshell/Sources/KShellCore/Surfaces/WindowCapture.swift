@@ -14,6 +14,12 @@ enum WindowCapture {
         /// In the display's own points, top-left origin.
         let frame: CGRect
         let image: CGImage
+        /// Separated from what was behind it (`Matte`), with real alpha —
+        /// rather than cut square out of the display.
+        var matted = false
+        /// See-through across a good part of itself, like a terminal with a
+        /// translucent background.
+        var translucent = false
     }
 
     /// A display's desktop and the ordinary windows on it, back to front.
@@ -47,28 +53,107 @@ enum WindowCapture {
         guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
               let display = content.displays.first(where: { $0.displayID == displayID }) else { return nil }
 
-        let me = ProcessInfo.processInfo.processIdentifier
         // Everything up to and including ordinary windows: not the Dock, the
         // menu bar, notifications — nor the shell's own bar and frame, which
         // stay live over the overlay.
-        let above = content.windows.filter {
-            $0.windowLayer >= Int(WindowLevel.transition.rawValue)
-                || ($0.windowLayer >= 0 && $0.owningApplication?.processID == me)
-        }
+        let above = covering(content.windows)
         let behind = content.windows.filter { $0.windowLayer >= 0 }
         async let backdrop: CGImage? = background ? capture(display, excluding: behind, scale: scale) : nil
         guard let full = await capture(display, excluding: above, scale: scale) else { return nil }
 
-        let bounds = CGRect(origin: .zero, size: display.frame.size)
         let pixels = CGFloat(full.width) / display.frame.width
-        let shots: [Shot] = ordinary(content.windows, on: display.frame).compactMap { window in
-            let frame = window.frame.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY).intersection(bounds)
+        let shots: [Shot] = ordinary(content.windows, on: display.frame).compactMap { window, frame in
             let crop = CGRect(x: frame.minX * pixels, y: frame.minY * pixels,
                               width: frame.width * pixels, height: frame.height * pixels).integral
             guard !frame.isEmpty, let image = full.cropping(to: crop) else { return nil }
             return Shot(id: window.windowID, frame: frame, image: image)
         }
         return Scene(background: await backdrop, windows: shots)
+    }
+
+    /// Everything that isn't an ordinary window or the desktop: the Dock, the
+    /// menu bar, notifications, a lifted wallpaper — and the shell's own bar
+    /// and frame, which stay live over the overlay.
+    private static func covering(_ windows: [SCWindow]) -> [SCWindow] {
+        let me = ProcessInfo.processInfo.processIdentifier
+        return windows.filter {
+            $0.windowLayer >= Int(WindowLevel.cover.rawValue)
+                || ($0.windowLayer >= 0 && $0.owningApplication?.processID == me)
+        }
+    }
+
+    /// The ordinary windows on a display, each separated from the desktop —
+    /// with the wallpaper lifted over them by `cover`, which this switches
+    /// between a black backdrop and a white one underneath (see `Matte`).
+    /// Waits on lwp: run it off the main thread.
+    static func matted(displayID: CGDirectDisplayID, scale: CGFloat,
+                       cover: WallpaperCover, origin: CGPoint) async -> Scene? {
+        guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
+              let display = content.displays.first(where: { $0.displayID == displayID }) else { return nil }
+        let above = covering(content.windows)
+        let windows = ordinary(content.windows, on: display.frame)
+        let bounds = CGRect(origin: .zero, size: display.frame.size)
+        let frames = windows.map(\.frame)
+
+        // A spot no window covers, to check the backdrop has really changed
+        // before trusting a capture: lwp swaps it a frame or so after it says.
+        let probe = [CGPoint(x: bounds.midX, y: 4), CGPoint(x: 4, y: bounds.midY), CGPoint(x: bounds.maxX - 4, y: bounds.midY),
+                     CGPoint(x: bounds.midX, y: bounds.maxY - 4)]
+            .first { point in !frames.contains { $0.contains(point) } }
+
+        // Pure black and pure white only: a dark wallpaper passed for black,
+        // and a stale capture of it — the window composited over the
+        // wallpaper — came out as an opaque window with the moon in it.
+        func shot(_ backdrop: WallpaperCover.Backdrop) async -> CGImage? {
+            guard cover.cover(origin, backdrop: backdrop) else { return nil }
+            for _ in 0..<8 {
+                guard let image = await capture(display, excluding: above, scale: scale) else { return nil }
+                guard let probe, let level = brightness(of: image, at: probe, in: bounds) else { return image }
+                if backdrop == .black ? level < 0.005 : level > 0.995 { return image }
+                usleep(10_000)
+            }
+            return nil
+        }
+        guard let black = await shot(.black), let white = await shot(.white) else { return nil }
+        // Nothing but the lifted wallpaper from here: a backdrop left up
+        // would show through translucent windows when it comes down.
+        cover.cover(origin, backdrop: .none)
+
+        let pixels = CGFloat(black.width) / display.frame.width
+        let shots: [Shot] = windows.compactMap { window, frame in
+            guard !frame.isEmpty else { return nil }
+            let rect = CGRect(x: frame.minX * pixels, y: frame.minY * pixels,
+                              width: frame.width * pixels, height: frame.height * pixels)
+            guard let matte = Matte.extract(black: black, white: white, rect: rect) else { return nil }
+            return Shot(id: window.windowID, frame: frame, image: matte.image,
+                        matted: true, translucent: matte.translucent)
+        }
+        return Scene(background: nil, windows: shots)
+    }
+
+    /// What shows behind a transition overlay: the lifted wallpaper and the
+    /// shell's decoration over it.
+    static func behindOverlay(displayID: CGDirectDisplayID, scale: CGFloat) async -> CGImage? {
+        guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
+              let display = content.displays.first(where: { $0.displayID == displayID }) else { return nil }
+        let over = content.windows.filter { $0.windowLayer >= Int(WindowLevel.transition.rawValue) }
+        return await capture(display, excluding: over, scale: scale)
+    }
+
+    /// 0…1 at a point (in the display's points, top-left origin).
+    private static func brightness(of image: CGImage, at point: CGPoint, in bounds: CGRect) -> CGFloat? {
+        let scale = CGFloat(image.width) / bounds.width
+        let pixel = CGRect(x: (point.x * scale).rounded(.down), y: (point.y * scale).rounded(.down), width: 1, height: 1)
+        guard let one = image.cropping(to: pixel) else { return nil }
+        var rgba = [UInt8](repeating: 0, count: 4)
+        let drawn: Bool = rgba.withUnsafeMutableBytes { raw in
+            guard let context = CGContext(data: raw.baseAddress, width: 1, height: 1, bitsPerComponent: 8,
+                                          bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(one, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return true
+        }
+        return drawn ? CGFloat(Int(rgba[0]) + Int(rgba[1]) + Int(rgba[2])) / (3 * 255) : nil
     }
 
     /// Waits for `windows` to be in place on a display: on screen, mostly
@@ -100,33 +185,38 @@ enum WindowCapture {
         }
     }
 
-    /// The windows worth animating, back to front: normal-level windows of
-    /// other apps that are mostly on this display. aerospace hides a workspace
-    /// by parking its windows in a corner with a sliver still on screen; those
-    /// slivers are not windows anyone can see.
-    private static func ordinary(_ windows: [SCWindow], on display: CGRect) -> [SCWindow] {
+    /// The windows worth animating, back to front, each with where the window
+    /// server says it is (in the display's points, top-left origin): normal-
+    /// level windows of other apps that are mostly on this display. aerospace
+    /// hides a workspace by parking its windows in a corner with a sliver still
+    /// on screen; those slivers are not windows anyone can see.
+    ///
+    /// The window server, not ScreenCaptureKit, for where: right after a
+    /// switch ScreenCaptureKit still had a parked window full-screen, and the
+    /// window that was really there was cut out under its name.
+    private static func ordinary(_ windows: [SCWindow], on display: CGRect) -> [(window: SCWindow, frame: CGRect)] {
         let me = ProcessInfo.processInfo.processIdentifier
-        let candidates = windows.filter { window in
-            guard window.windowLayer == 0, window.isOnScreen,
-                  window.owningApplication?.processID != me,
-                  window.frame.width > 40, window.frame.height > 40 else { return false }
-            let visible = window.frame.intersection(display)
-            return visible.width * visible.height > 0.5 * window.frame.width * window.frame.height
-        }
-        // The window server lists windows front to back; ScreenCaptureKit
-        // promises no order.
-        let order = frontToBack()
-        return candidates.sorted { (order[$0.windowID] ?? .max) > (order[$1.windowID] ?? .max) }
-    }
-
-    private static func frontToBack() -> [CGWindowID: Int] {
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
             as? [[String: Any]] ?? []
-        var order: [CGWindowID: Int] = [:]
+        // Front to back, as the window server lists them.
+        var placed: [CGWindowID: (order: Int, frame: CGRect)] = [:]
         for (index, info) in list.enumerated() {
-            if let id = info[kCGWindowNumber as String] as? CGWindowID { order[id] = index }
+            guard let id = info[kCGWindowNumber as String] as? CGWindowID,
+                  let bounds = info[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: bounds) else { continue }
+            placed[id] = (index, frame)
         }
-        return order
+        let bounds = CGRect(origin: .zero, size: display.size)
+        return windows.compactMap { window -> (window: SCWindow, frame: CGRect, order: Int)? in
+            guard window.windowLayer == 0, window.owningApplication?.processID != me,
+                  let (order, frame) = placed[window.windowID],
+                  frame.width > 40, frame.height > 40 else { return nil }
+            let visible = frame.intersection(display)
+            guard visible.width * visible.height > 0.5 * frame.width * frame.height else { return nil }
+            return (window, frame.offsetBy(dx: -display.minX, dy: -display.minY).intersection(bounds), order)
+        }
+        .sorted { $0.order > $1.order }
+        .map { ($0.window, $0.frame) }
     }
 
     private static func capture(_ display: SCDisplay, excluding windows: [SCWindow], scale: CGFloat) async -> CGImage? {

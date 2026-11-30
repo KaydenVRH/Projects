@@ -8,6 +8,12 @@ import AppKit
 /// launchers. Everything the shell owns therefore sits in 17…20 — above ordinary
 /// and floating windows (0…8), below the notifications and the menu bar (24).
 enum WindowLevel {
+    /// A live wallpaper lifted over every ordinary window while a workspace
+    /// switch slides pictures of them across it (`WallpaperCover`).
+    static let cover = NSWindow.Level(rawValue: 14)
+    /// The shell's own desktop decoration (`backdrop`), lifted over the cover
+    /// with it.
+    static let coverBackdrop = NSWindow.Level(rawValue: 15)
     /// A workspace switch in flight: over every ordinary window, under the
     /// rest of the shell.
     static let transition = NSWindow.Level(rawValue: 16)

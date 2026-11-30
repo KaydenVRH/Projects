@@ -54,6 +54,7 @@ transition = "slide"            # slide | none
 duration   = 0.42               # seconds for a window to settle
 glow       = true               # window edges glow in the theme's colours while moving
 slant      = true               # windows lean into the motion
+glass_blur = 12                 # translucent windows' blur over a live wallpaper (kitty's background_blur)
 
 # Wallpaper launcher (trigger with `kshell trigger wallpaper_launcher_toggle`)
 [wallpaper_launcher]

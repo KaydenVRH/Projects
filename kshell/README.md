@@ -178,6 +178,7 @@ transition = "slide"   # slide | none
 duration   = 0.42      # seconds for a window to settle
 glow       = true      # neon edges while moving
 slant      = true      # lean into the motion
+glass_blur = 12        # translucent windows' blur: your terminal's background_blur
 ```
 
 How it works: macOS gives no other app the compositor, so a window manager
@@ -188,6 +189,19 @@ takes a picture of those. Each window is cut out of a picture of the whole
 display, so translucent windows keep the blur behind them. The pictures slide,
 and when they come to rest the overlay fades into the real windows, which by
 then are in exactly those positions.
+
+**Live wallpapers.** With an lwp shader wallpaper running (the Eclipse theme's,
+say), the desktop doesn't freeze for the switch: lwp lifts its wallpaper over the
+display's windows (`/tmp/lwp/cover`), hiding the real ones, and the pictures
+slide over a wallpaper that keeps moving. The theme's own desktop decoration is
+lifted with it. Translucent windows (a terminal with `background_opacity`)
+can't be captured on their own — every capture API returns their see-through
+background as opaque grey — so lwp puts a black backdrop and then a white one
+under them, and the difference between the two pictures gives each pixel's own
+colour and alpha (`Matte`). They then slide as real glass: the live wallpaper
+through them, blurred as macOS blurs it. At the end the glass is frozen for a
+moment while the wallpaper drops back, because macOS only refreshes a covered
+window's blur a frame or two after it shows again.
 
 Needs **Screen Recording** permission for kshell (macOS asks the first time).
 Without it, with Reduce Motion on, or for a workspace that is already showing

@@ -91,4 +91,42 @@ final class WorkspacesTests: XCTestCase {
         XCTAssertEqual(AeroSpace.command(for: "next"), ["workspace", "--wrap-around", "next"])
         XCTAssertEqual(AeroSpace.command(for: "back-and-forth"), ["workspace-back-and-forth"])
     }
+
+    // MARK: - Matting
+
+    /// A flat image, premultiplied RGBA.
+    private func flat(_ rgba: [UInt8], width: Int = 8, height: Int = 4) -> CGImage {
+        Matte.image(from: Array((0..<(width * height)).map { _ in rgba }.joined()), width: width, height: height)!
+    }
+
+    private func firstPixel(_ image: CGImage) -> [UInt8] {
+        var out = [UInt8](repeating: 0, count: 4)
+        out.withUnsafeMutableBytes { raw in
+            let context = CGContext(data: raw.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                    space: CGColorSpaceCreateDeviceRGB(),
+                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+        return out
+    }
+
+    func testMatteRecoversAHalfTransparentWindow() {
+        // A window of colour (40, 80, 120) at half opacity, over black and
+        // over white.
+        let black = flat([20, 40, 60, 255])
+        let white = flat([148, 168, 188, 255])
+        let matte = Matte.extract(black: black, white: white, rect: CGRect(x: 0, y: 0, width: 8, height: 4))!
+        XCTAssertTrue(matte.translucent)
+        let pixel = firstPixel(matte.image)
+        XCTAssertEqual(Int(pixel[3]), 127, accuracy: 2)
+        XCTAssertEqual(Int(pixel[0]), 20, accuracy: 2)
+        XCTAssertEqual(Int(pixel[2]), 60, accuracy: 2)
+    }
+
+    func testMatteKeepsAnOpaqueWindowOpaque() {
+        let solid = flat([200, 10, 10, 255])
+        let matte = Matte.extract(black: solid, white: solid, rect: CGRect(x: 0, y: 0, width: 8, height: 4))!
+        XCTAssertFalse(matte.translucent)
+        XCTAssertEqual(firstPixel(matte.image), [200, 10, 10, 255])
+    }
 }

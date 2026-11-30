@@ -272,6 +272,10 @@ public struct WorkspacesConfig {
     public var glow: Bool = true
     /// Windows lean into the motion.
     public var slant: Bool = true
+    /// Blur behind a translucent window while it slides over a live wallpaper,
+    /// in the window server's units: the same number as your terminal's
+    /// (kitty's `background_blur`). 0 for none.
+    public var glassBlur: Double = 12
 
     public var animated: Bool { transition != "none" }
 
@@ -531,6 +535,7 @@ public struct ShellConfig {
             if let v = table.number("duration") { workspaces.duration = min(max(v, 0.1), 2) }
             if let v = table.bool("glow") { workspaces.glow = v }
             if let v = table.bool("slant") { workspaces.slant = v }
+            if let v = table.number("glass_blur") { workspaces.glassBlur = max(0, v) }
         }
         return ShellConfig(
             bar: bar,
