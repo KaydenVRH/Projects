@@ -213,7 +213,11 @@ public final class MusicPlayer: NSObject, ObservableObject {
         if !engine.isRunning { try engine.start() }
         guard !engineReady else { return }
         engineReady = true
-        // One tap for the life of the process; it survives stop/start.
+        // The tap survives stop/start — and a configuration change, which
+        // clears `engineReady` and brings us back here. Installing a second
+        // one raises an Objective-C exception that took the whole shell down
+        // whenever the output device changed mid-song.
+        engine.mainMixerNode.removeTap(onBus: 0)
         engine.mainMixerNode.installTap(onBus: 0, bufferSize: 512, format: nil) { [weak self] buffer, _ in
             self?.spectrum.process(buffer)
         }
