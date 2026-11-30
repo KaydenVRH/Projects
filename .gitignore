@@ -14,3 +14,8 @@ target/
 # lwp/lwp is a local symlink to the lwp-rust release build; it points at an
 # absolute path, so it only means something on this machine.
 /lwp/lwp
+
+# Projects that moved to their own repos; their working copies live here.
+/kshell/
+/lwp-rust/
+/yt-tui/

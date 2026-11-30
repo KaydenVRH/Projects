@@ -72,8 +72,11 @@ chmod +x ../ked-binaries/*/ked
 
 ## Other projects
 
+- `kshell/`, `lwp-rust/` and `yt-tui/` are their own git repos now
+  (github.com/KaydenVRH/kshell, …/lwp, …/yt-tui), checked out in place and
+  ignored by this one. Commit and push inside each.
 - `yt-tui/` — terminal YouTube player (Rust). `cargo test` in `yt-tui/`;
   `~/.local/bin/yt-tui` points at `yt-tui/target/release/yt-tui`, so
   finish with `cargo build --release`.  (`pked/` and `lked/` no longer exist.)
-- The git repo is the whole workspace (remote:
-  github.com/KaydenVRH/Projects, branch `main`).
+- This repo (github.com/KaydenVRH/Projects, branch `main`) holds the rest of
+  the workspace: ked, ked-binaries and the old Python lwp.
