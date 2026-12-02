@@ -110,6 +110,7 @@ pub enum ThemeKind {
     Forge,
     Frost,
     Phosphor,
+    PhosphorUltraviolet,
     Sakura,
     Tempest,
 }
@@ -183,6 +184,7 @@ impl ThemeKind {
             ThemeKind::Forge => forge(),
             ThemeKind::Frost => frost(),
             ThemeKind::Phosphor => phosphor(),
+            ThemeKind::PhosphorUltraviolet => phosphor_ultraviolet(),
             ThemeKind::Sakura => sakura(),
             ThemeKind::Tempest => tempest(),
         }
@@ -256,6 +258,7 @@ impl ThemeKind {
             ThemeKind::Forge => "forge",
             ThemeKind::Frost => "frost",
             ThemeKind::Phosphor => "phosphor",
+            ThemeKind::PhosphorUltraviolet => "phosphor-ultraviolet",
             ThemeKind::Sakura => "sakura",
             ThemeKind::Tempest => "tempest",
         }
@@ -329,6 +332,7 @@ impl ThemeKind {
             ThemeKind::Forge,
             ThemeKind::Frost,
             ThemeKind::Phosphor,
+            ThemeKind::PhosphorUltraviolet,
             ThemeKind::Sakura,
             ThemeKind::Tempest,
         ]
@@ -436,6 +440,7 @@ impl ThemeKind {
             "forge" | "smithy" => Some(ThemeKind::Forge),
             "frost" | "aurora-night" => Some(ThemeKind::Frost),
             "phosphor" | "green-screen" | "crt" => Some(ThemeKind::Phosphor),
+            "phosphor-ultraviolet" | "phosphor_ultraviolet" | "phosphor ultraviolet" | "ultraviolet" => Some(ThemeKind::PhosphorUltraviolet),
             "sakura" | "blossom" => Some(ThemeKind::Sakura),
             "tempest" | "storm" | "thunderstorm" => Some(ThemeKind::Tempest),
             _            => None,
@@ -2089,7 +2094,7 @@ mod tests {
 
     #[test]
     fn every_theme_is_constructible_and_named() {
-        assert_eq!(ThemeKind::all().len(), 67);
+        assert_eq!(ThemeKind::all().len(), 68);
         for k in ThemeKind::all() {
             let _ = k.theme();
             assert_eq!(ThemeKind::from_str(k.name()), Some(*k), "{}", k.name());
@@ -2149,6 +2154,14 @@ mod tests {
             assert_eq!(kind.name(), name);
             assert_ne!(kind.theme().keyword, ThemeKind::Arcane.theme().keyword);
         }
+    }
+
+    #[test]
+    fn kshell_phosphor_ultraviolet_has_its_own_colours() {
+        let kind = ThemeKind::PhosphorUltraviolet;
+        assert_eq!(ThemeKind::from_str("phosphor-ultraviolet"), Some(kind));
+        assert_eq!(kind.name(), "phosphor-ultraviolet");
+        assert_eq!(kind.theme().border, Color::Rgb(0xff, 0x4f, 0xd8));
     }
 
     #[test]
@@ -2253,7 +2266,7 @@ fn arcane() -> Theme {
 
 fn arcane_bloodmoon() -> Theme {
     // Arcane Bloodmoon: crimson spellfire on a wine-dark night, amber highlights, lilac sparks.
-    // Arcane recoloured the way kshell's scripts/arcane-variants.py does it;
+    // Arcane recoloured the way kshell's scripts/theme-variants.py does it;
     // same palette as the kitty and nvim arcane-bloodmoon themes.
     Theme {
         fg:            Color::Rgb(0xff, 0xe3, 0xe8),
@@ -2283,7 +2296,7 @@ fn arcane_bloodmoon() -> Theme {
 
 fn arcane_verdant() -> Theme {
     // Arcane Verdant: fey jade on a forest night, gold highlights, rose sparks.
-    // Arcane recoloured the way kshell's scripts/arcane-variants.py does it;
+    // Arcane recoloured the way kshell's scripts/theme-variants.py does it;
     // same palette as the kitty and nvim arcane-verdant themes.
     Theme {
         fg:            Color::Rgb(0xdd, 0xfb, 0xee),
@@ -2313,7 +2326,7 @@ fn arcane_verdant() -> Theme {
 
 fn arcane_moonsteel() -> Theme {
     // Arcane Moonsteel: steel-blue spellglow on a graphite night, sand highlights, sage sparks.
-    // Arcane recoloured the way kshell's scripts/arcane-variants.py does it;
+    // Arcane recoloured the way kshell's scripts/theme-variants.py does it;
     // same palette as the kitty and nvim arcane-moonsteel themes.
     Theme {
         fg:            Color::Rgb(0xe1, 0xe7, 0xee),
@@ -2518,6 +2531,37 @@ fn phosphor() -> Theme {
         property:      fg(Color::Rgb(0xb4, 0xf5, 0xc6)),
         operator:      fg(Color::Rgb(0x8c, 0xff, 0xb0)),
         punctuation:   fg(Color::Rgb(0x2e, 0x6b, 0x44)),
+    }
+}
+
+fn phosphor_ultraviolet() -> Theme {
+    // Phosphor Ultraviolet: a hot-pink phosphor on a violet-black tube,
+    // blush afterglow types, lavender strings, the ultraviolet lamp for numbers.
+    // Phosphor recoloured the way kshell's scripts/theme-variants.py does it;
+    // same palette as the kitty and nvim phosphor-ultraviolet themes.
+    Theme {
+        fg:            Color::Rgb(0xf5, 0xc6, 0xec),
+        bg:            Color::Rgb(0x0a, 0x02, 0x09),
+        selection_bg:  Color::Rgb(0x3a, 0x0f, 0x34),
+        line_number:   Style::new().fg(Color::Rgb(0x6b, 0x2e, 0x63)),
+        tilde:         Style::new().fg(Color::Rgb(0x2a, 0x0f, 0x26)),
+        status_bg:     Color::Rgb(0x1f, 0x0a, 0x1c),
+        status_fg:     Color::Rgb(0xf5, 0xc6, 0xec),
+        border:        Color::Rgb(0xff, 0x4f, 0xd8),
+        keyword:       fg_bold(Color::Rgb(0xff, 0x4f, 0xd8)),
+        builtin:       fg(Color::Rgb(0xff, 0x9c, 0xe8)),
+        rstype:        fg_bold(Color::Rgb(0xff, 0xd0, 0xf4)),
+        function:      fg(Color::Rgb(0xfd, 0xea, 0xff)),
+        lifetime:      fg_italic(Color::Rgb(0xff, 0x4f, 0xd8)),
+        string:        fg(Color::Rgb(0xc0, 0x8c, 0xff)),
+        fstring_prefix:fg_bold(Color::Rgb(0xe0, 0xc8, 0xff)),
+        comment:       fg_italic(Color::Rgb(0x6b, 0x2e, 0x63)),
+        number:        fg(Color::Rgb(0xa0, 0x70, 0xff)),
+        constant:      fg_bold(Color::Rgb(0xc9, 0xa8, 0xff)),
+        decorator:     fg_italic(Color::Rgb(0x8c, 0x9c, 0xff)),
+        property:      fg(Color::Rgb(0xf5, 0xc6, 0xec)),
+        operator:      fg(Color::Rgb(0xff, 0x9c, 0xe8)),
+        punctuation:   fg(Color::Rgb(0x6b, 0x2e, 0x63)),
     }
 }
 

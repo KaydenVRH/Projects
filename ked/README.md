@@ -124,14 +124,14 @@ all in the alternate screen.
 
 ### Looks
 
-- **67 themes** — 54 dark (default, mono, monokai, nord, gruvbox, bi,
+- **68 themes** — 55 dark (default, mono, monokai, nord, gruvbox, bi,
   blue-lagoon, catppuccin, tokyonight, amber, dracula, onedark,
   everforest, rosepine, oxocarbon, ayu, kanagawa, palenight, darkplus,
   moonlight, osaka-jade, last-horizon, synthwave, amethyst-lagoon,
   azure-glow, cherry-blossom, cobalt-2, ethereal, fiery-ocean, glow,
   hackerman, lumon, matte-black, night-lagoon, ristretto, solitude,
   sunset, vantablack, vice-city, void, macos-dark, stark, arcane,
-  arcane-bloodmoon, arcane-verdant, arcane-moonsteel, neon, eclipse, abyss, forge, frost, phosphor, sakura, tempest) and 13 light (solarized, latte,
+  arcane-bloodmoon, arcane-verdant, arcane-moonsteel, neon, eclipse, abyss, forge, frost, phosphor, phosphor-ultraviolet, sakura, tempest) and 13 light (solarized, latte,
   gruvbox-light, one-light, github-light, tokyonight-day, rosepine-dawn,
   everforest-light, alabaster, ayu-light, flexoki-light, lupine,
   monochrome-light).  The kshell palettes are the source for the themes

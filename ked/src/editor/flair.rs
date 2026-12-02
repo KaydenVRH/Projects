@@ -51,7 +51,7 @@ impl Flavor {
             ThemeKind::Abyss => Some(Flavor::Abyss),
             ThemeKind::Forge => Some(Flavor::Forge),
             ThemeKind::Frost => Some(Flavor::Frost),
-            ThemeKind::Phosphor => Some(Flavor::Phosphor),
+            ThemeKind::Phosphor | ThemeKind::PhosphorUltraviolet => Some(Flavor::Phosphor),
             ThemeKind::Sakura => Some(Flavor::Sakura),
             ThemeKind::Tempest => Some(Flavor::Tempest),
             _ => None,
