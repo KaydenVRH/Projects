@@ -185,7 +185,8 @@ pub fn example() -> String {
          # everforest, rosepine, oxocarbon, ayu, kanagawa, palenight,\n\
          # darkplus, moonlight, osaka-jade, last-horizon, synthwave, latte, gruvbox-light, one-light,\n\
          # github-light, tokyonight-day, rosepine-dawn, everforest-light,\n\
-         # stark, arcane, neon, eclipse, abyss, forge, frost, phosphor,\n\
+         # stark, arcane (and arcane-bloodmoon, arcane-verdant,\n\
+         # arcane-moonsteel), neon, eclipse, abyss, forge, frost, phosphor,\n\
          # sakura, tempest — or \"kshell\" to wear\n\
          # whatever theme the kshell desktop has on\n\
          theme          = \"oxocarbon\"\n\

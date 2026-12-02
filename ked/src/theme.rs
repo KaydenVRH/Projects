@@ -101,6 +101,9 @@ pub enum ThemeKind {
     MacosDark,
     Stark,
     Arcane,
+    ArcaneBloodmoon,
+    ArcaneVerdant,
+    ArcaneMoonsteel,
     Neon,
     Eclipse,
     Abyss,
@@ -171,6 +174,9 @@ impl ThemeKind {
             ThemeKind::MacosDark => macos_dark(),
             ThemeKind::Stark => stark(),
             ThemeKind::Arcane => arcane(),
+            ThemeKind::ArcaneBloodmoon => arcane_bloodmoon(),
+            ThemeKind::ArcaneVerdant => arcane_verdant(),
+            ThemeKind::ArcaneMoonsteel => arcane_moonsteel(),
             ThemeKind::Neon => neon(),
             ThemeKind::Eclipse => eclipse(),
             ThemeKind::Abyss => abyss(),
@@ -241,6 +247,9 @@ impl ThemeKind {
             ThemeKind::MacosDark => "macos-dark",
             ThemeKind::Stark => "stark",
             ThemeKind::Arcane => "arcane",
+            ThemeKind::ArcaneBloodmoon => "arcane-bloodmoon",
+            ThemeKind::ArcaneVerdant => "arcane-verdant",
+            ThemeKind::ArcaneMoonsteel => "arcane-moonsteel",
             ThemeKind::Neon => "neon",
             ThemeKind::Eclipse => "eclipse",
             ThemeKind::Abyss => "abyss",
@@ -311,6 +320,9 @@ impl ThemeKind {
             ThemeKind::MacosDark,
             ThemeKind::Stark,
             ThemeKind::Arcane,
+            ThemeKind::ArcaneBloodmoon,
+            ThemeKind::ArcaneVerdant,
+            ThemeKind::ArcaneMoonsteel,
             ThemeKind::Neon,
             ThemeKind::Eclipse,
             ThemeKind::Abyss,
@@ -415,6 +427,9 @@ impl ThemeKind {
                 Some(ThemeKind::MacosDark),
             "stark" | "ironman" | "iron-man" | "iron_man" => Some(ThemeKind::Stark),
             "arcane" | "magic" => Some(ThemeKind::Arcane),
+            "arcane-bloodmoon" | "arcane_bloodmoon" | "arcane bloodmoon" | "bloodmoon" => Some(ThemeKind::ArcaneBloodmoon),
+            "arcane-verdant" | "arcane_verdant" | "arcane verdant" | "verdant" => Some(ThemeKind::ArcaneVerdant),
+            "arcane-moonsteel" | "arcane_moonsteel" | "arcane moonsteel" | "moonsteel" => Some(ThemeKind::ArcaneMoonsteel),
             "neon" | "cyberpunk" => Some(ThemeKind::Neon),
             "eclipse" | "solar-slate" => Some(ThemeKind::Eclipse),
             "abyss" | "deep-sea" => Some(ThemeKind::Abyss),
@@ -2074,7 +2089,7 @@ mod tests {
 
     #[test]
     fn every_theme_is_constructible_and_named() {
-        assert_eq!(ThemeKind::all().len(), 64);
+        assert_eq!(ThemeKind::all().len(), 67);
         for k in ThemeKind::all() {
             let _ = k.theme();
             assert_eq!(ThemeKind::from_str(k.name()), Some(*k), "{}", k.name());
@@ -2118,6 +2133,21 @@ mod tests {
                     - (br as i32 + bg as i32 + bb as i32);
                 assert!(diff.abs() > 60, "{}: weak fg/bg contrast", k.name());
             }
+        }
+    }
+
+    #[test]
+    fn kshell_arcane_variants_have_their_own_colours() {
+        // kshell names them "Arcane Moonsteel" and so on; ked looks them up
+        // lower-cased with dashes.
+        for (name, kind) in [
+            ("arcane-bloodmoon", ThemeKind::ArcaneBloodmoon),
+            ("arcane-verdant", ThemeKind::ArcaneVerdant),
+            ("arcane-moonsteel", ThemeKind::ArcaneMoonsteel),
+        ] {
+            assert_eq!(ThemeKind::from_str(name), Some(kind));
+            assert_eq!(kind.name(), name);
+            assert_ne!(kind.theme().keyword, ThemeKind::Arcane.theme().keyword);
         }
     }
 
@@ -2218,6 +2248,96 @@ fn arcane() -> Theme {
         property:      fg(Color::Rgb(0xec, 0xdf, 0xff)),
         operator:      fg(Color::Rgb(0x9d, 0x8c, 0xff)),
         punctuation:   fg(Color::Rgb(0x6f, 0x5a, 0x8f)),
+    }
+}
+
+fn arcane_bloodmoon() -> Theme {
+    // Arcane Bloodmoon: crimson spellfire on a wine-dark night, amber highlights, lilac sparks.
+    // Arcane recoloured the way kshell's scripts/arcane-variants.py does it;
+    // same palette as the kitty and nvim arcane-bloodmoon themes.
+    Theme {
+        fg:            Color::Rgb(0xff, 0xe3, 0xe8),
+        bg:            Color::Rgb(0x16, 0x06, 0x0b),
+        selection_bg:  Color::Rgb(0x45, 0x14, 0x2a),
+        line_number:   Style::new().fg(Color::Rgb(0x8f, 0x5a, 0x68)),
+        tilde:         Style::new().fg(Color::Rgb(0x33, 0x15, 0x1a)),
+        status_bg:     Color::Rgb(0x24, 0x0c, 0x14),
+        status_fg:     Color::Rgb(0xff, 0xe3, 0xe8),
+        border:        Color::Rgb(0xff, 0x4f, 0x6e),
+        keyword:       fg_bold(Color::Rgb(0xff, 0x4f, 0x6e)),
+        builtin:       fg(Color::Rgb(0xff, 0x8f, 0x7a)),
+        rstype:        fg_bold(Color::Rgb(0xff, 0xc0, 0xb3)),
+        function:      fg(Color::Rgb(0xff, 0xed, 0xf0)),
+        lifetime:      fg_italic(Color::Rgb(0x8f, 0x5a, 0x68)),
+        string:        fg(Color::Rgb(0xff, 0xb8, 0x6b)),
+        fstring_prefix:fg_bold(Color::Rgb(0xff, 0xd6, 0xa6)),
+        comment:       fg_italic(Color::Rgb(0x8f, 0x5a, 0x68)),
+        number:        fg(Color::Rgb(0xb9, 0x8c, 0xff)),
+        constant:      fg_bold(Color::Rgb(0xd9, 0xc2, 0xff)),
+        decorator:     fg_italic(Color::Rgb(0xb4, 0x7f, 0x8c)),
+        property:      fg(Color::Rgb(0xff, 0xe3, 0xe8)),
+        operator:      fg(Color::Rgb(0xff, 0x8f, 0x7a)),
+        punctuation:   fg(Color::Rgb(0x8f, 0x5a, 0x68)),
+    }
+}
+
+fn arcane_verdant() -> Theme {
+    // Arcane Verdant: fey jade on a forest night, gold highlights, rose sparks.
+    // Arcane recoloured the way kshell's scripts/arcane-variants.py does it;
+    // same palette as the kitty and nvim arcane-verdant themes.
+    Theme {
+        fg:            Color::Rgb(0xdd, 0xfb, 0xee),
+        bg:            Color::Rgb(0x05, 0x12, 0x0d),
+        selection_bg:  Color::Rgb(0x14, 0x3a, 0x2b),
+        line_number:   Style::new().fg(Color::Rgb(0x4f, 0x7d, 0x6b)),
+        tilde:         Style::new().fg(Color::Rgb(0x18, 0x30, 0x26)),
+        status_bg:     Color::Rgb(0x0b, 0x1f, 0x17),
+        status_fg:     Color::Rgb(0xdd, 0xfb, 0xee),
+        border:        Color::Rgb(0x3f, 0xe0, 0xa0),
+        keyword:       fg_bold(Color::Rgb(0x3f, 0xe0, 0xa0)),
+        builtin:       fg(Color::Rgb(0x7f, 0xd0, 0xff)),
+        rstype:        fg_bold(Color::Rgb(0xb8, 0xe6, 0xff)),
+        function:      fg(Color::Rgb(0xee, 0xff, 0xf7)),
+        lifetime:      fg_italic(Color::Rgb(0x4f, 0x7d, 0x6b)),
+        string:        fg(Color::Rgb(0xf5, 0xc7, 0x6b)),
+        fstring_prefix:fg_bold(Color::Rgb(0xfa, 0xe0, 0xa8)),
+        comment:       fg_italic(Color::Rgb(0x4f, 0x7d, 0x6b)),
+        number:        fg(Color::Rgb(0xff, 0x9f, 0xcf)),
+        constant:      fg_bold(Color::Rgb(0xff, 0xc6, 0xe2)),
+        decorator:     fg_italic(Color::Rgb(0x7f, 0xa7, 0x96)),
+        property:      fg(Color::Rgb(0xdd, 0xfb, 0xee)),
+        operator:      fg(Color::Rgb(0x7f, 0xd0, 0xff)),
+        punctuation:   fg(Color::Rgb(0x4f, 0x7d, 0x6b)),
+    }
+}
+
+fn arcane_moonsteel() -> Theme {
+    // Arcane Moonsteel: steel-blue spellglow on a graphite night, sand highlights, sage sparks.
+    // Arcane recoloured the way kshell's scripts/arcane-variants.py does it;
+    // same palette as the kitty and nvim arcane-moonsteel themes.
+    Theme {
+        fg:            Color::Rgb(0xe1, 0xe7, 0xee),
+        bg:            Color::Rgb(0x0a, 0x0d, 0x12),
+        selection_bg:  Color::Rgb(0x1f, 0x2a, 0x38),
+        line_number:   Style::new().fg(Color::Rgb(0x58, 0x66, 0x7a)),
+        tilde:         Style::new().fg(Color::Rgb(0x20, 0x23, 0x28)),
+        status_bg:     Color::Rgb(0x12, 0x18, 0x21),
+        status_fg:     Color::Rgb(0xe1, 0xe7, 0xee),
+        border:        Color::Rgb(0x6f, 0x9f, 0xd8),
+        keyword:       fg_bold(Color::Rgb(0x6f, 0x9f, 0xd8)),
+        builtin:       fg(Color::Rgb(0x6f, 0xc2, 0xc6)),
+        rstype:        fg_bold(Color::Rgb(0xb3, 0xe1, 0xe3)),
+        function:      fg(Color::Rgb(0xee, 0xf2, 0xf6)),
+        lifetime:      fg_italic(Color::Rgb(0x58, 0x66, 0x7a)),
+        string:        fg(Color::Rgb(0xd9, 0xb9, 0x8c)),
+        fstring_prefix:fg_bold(Color::Rgb(0xea, 0xd5, 0xb2)),
+        comment:       fg_italic(Color::Rgb(0x58, 0x66, 0x7a)),
+        number:        fg(Color::Rgb(0x9c, 0xcf, 0x9f)),
+        constant:      fg_bold(Color::Rgb(0xc9, 0xe8, 0xca)),
+        decorator:     fg_italic(Color::Rgb(0x85, 0x93, 0xa6)),
+        property:      fg(Color::Rgb(0xe1, 0xe7, 0xee)),
+        operator:      fg(Color::Rgb(0x6f, 0xc2, 0xc6)),
+        punctuation:   fg(Color::Rgb(0x58, 0x66, 0x7a)),
     }
 }
 

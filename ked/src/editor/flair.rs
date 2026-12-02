@@ -44,7 +44,8 @@ impl Flavor {
     pub fn of(theme: ThemeKind) -> Option<Flavor> {
         match theme {
             ThemeKind::Stark => Some(Flavor::Stark),
-            ThemeKind::Arcane => Some(Flavor::Arcane),
+            ThemeKind::Arcane | ThemeKind::ArcaneBloodmoon | ThemeKind::ArcaneVerdant
+            | ThemeKind::ArcaneMoonsteel => Some(Flavor::Arcane),
             ThemeKind::Neon => Some(Flavor::Neon),
             ThemeKind::Eclipse => Some(Flavor::Eclipse),
             ThemeKind::Abyss => Some(Flavor::Abyss),

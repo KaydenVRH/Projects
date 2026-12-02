@@ -733,7 +733,7 @@ fn flair_plays_every_beat_without_touching_the_text() {
     use ratatui::Terminal;
 
     let source = "fn main() {\n    let stars = vec![\"sirius\", \"vega\"];\n    for s in &stars {\n        println!(\"{s}\");\n    }\n}";
-    for theme in ["stark", "arcane", "neon", "eclipse", "abyss", "forge", "frost", "phosphor", "sakura", "tempest"] {
+    for theme in ["stark", "arcane", "arcane-moonsteel", "neon", "eclipse", "abyss", "forge", "frost", "phosphor", "sakura", "tempest"] {
         let mut ed = vim(source);
         ed.theme = ThemeKind::from_str(theme).unwrap();
         ed.animations = true;

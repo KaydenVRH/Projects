@@ -124,14 +124,14 @@ all in the alternate screen.
 
 ### Looks
 
-- **64 themes** — 51 dark (default, mono, monokai, nord, gruvbox, bi,
+- **67 themes** — 54 dark (default, mono, monokai, nord, gruvbox, bi,
   blue-lagoon, catppuccin, tokyonight, amber, dracula, onedark,
   everforest, rosepine, oxocarbon, ayu, kanagawa, palenight, darkplus,
   moonlight, osaka-jade, last-horizon, synthwave, amethyst-lagoon,
   azure-glow, cherry-blossom, cobalt-2, ethereal, fiery-ocean, glow,
   hackerman, lumon, matte-black, night-lagoon, ristretto, solitude,
-  sunset, vantablack, vice-city, void, macos-dark, stark, arcane, neon,
-  eclipse, abyss, forge, frost, phosphor, sakura, tempest) and 13 light (solarized, latte,
+  sunset, vantablack, vice-city, void, macos-dark, stark, arcane,
+  arcane-bloodmoon, arcane-verdant, arcane-moonsteel, neon, eclipse, abyss, forge, frost, phosphor, sakura, tempest) and 13 light (solarized, latte,
   gruvbox-light, one-light, github-light, tokyonight-day, rosepine-dawn,
   everforest-light, alabaster, ayu-light, flexoki-light, lupine,
   monochrome-light).  The kshell palettes are the source for the themes
@@ -143,7 +143,8 @@ all in the alternate screen.
   lightness ramp plus bold/italic styling instead of hue.  Light
   themes pair dark accents with automatic contrast-aware status/selection
   text.  Try `:theme latte` for Catppuccin Latte.  The kshell flagships are
-  here too — `stark`, `arcane`, `neon`, `eclipse`, `abyss`, `forge`,
+  here too — `stark`, `arcane` (with its Bloodmoon, Verdant and Moonsteel
+  colourways), `neon`, `eclipse`, `abyss`, `forge`,
   `frost`, `phosphor`, `sakura`, `tempest` — and
   `theme = "kshell"` (or `:theme kshell`) makes ked wear whatever theme the
   kshell desktop has on, switching along with it
