@@ -19,6 +19,7 @@ target/
 /kshell/
 /lwp-rust/
 /yt-tui/
+/netsight/
 
 # The Homebrew tap: its own repo too.
 /homebrew-tap/
