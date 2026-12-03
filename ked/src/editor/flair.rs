@@ -1532,6 +1532,7 @@ fn leak_char(ch: char) -> &'static [&'static str] {
 
 /// What the editor looked like before a key, to tell what the key did.
 pub(super) struct Before {
+    buffer: usize,
     mode: Mode,
     lines: usize,
     cy: usize,
@@ -1573,6 +1574,7 @@ impl Editor {
     pub(super) fn flair_before(&self) -> Option<Before> {
         self.flair_on()?;
         Some(Before {
+            buffer: self.current,
             mode: self.mode,
             lines: self.lines.len(),
             cy: self.cy,
@@ -1590,6 +1592,11 @@ impl Editor {
     /// Compare against the state before a key and play whatever it did.
     pub(super) fn flair_after(&mut self, before: Option<Before>, key: &KeyEvent) {
         let (Some(b), Some(flavor)) = (before, self.flair_on()) else { return };
+        // Another buffer came up: its lines, mtime and undo history differ
+        // from the last one's, which isn't an edit (it read as a save).
+        if self.current != b.buffer {
+            return;
+        }
         let theme = self.theme.theme();
         let mut beats = Vec::new();
         let here = self.screen_cell(self.cy, self.cx);
@@ -1676,6 +1683,13 @@ impl Editor {
         self.flair.eof_row = area.y.saturating_add(past_end.min(u16::MAX as usize) as u16);
         let flavor = self.flair_on();
         let cursor = self.cursor_screen;
-        self.flair.draw(buf, flavor, theme, cursor);
+        // `transparent` blanks the backgrounds to Reset, which the palette
+        // can't mix with (it falls back to light grey): fade toward the
+        // theme's real background instead.
+        let mut theme = theme.clone();
+        let real = self.theme.theme();
+        theme.bg = real.bg;
+        theme.status_bg = real.status_bg;
+        self.flair.draw(buf, flavor, &theme, cursor);
     }
 }
