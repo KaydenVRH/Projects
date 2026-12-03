@@ -73,7 +73,7 @@ chmod +x ../ked-binaries/*/ked
 ## Other projects
 
 - `netsight/` — network dashboard TUI (Rust, tshark underneath); its own
-  git repo, local only so far. `cargo test` in `netsight/`;
+  private git repo (github.com/KaydenVRH/netsight). `cargo test` in `netsight/`;
   `~/.local/bin/netsight` points at its release build. Passive only: it
   never intercepts other devices' traffic.
 - `kshell/`, `lwp-rust/` and `yt-tui/` are their own git repos now
