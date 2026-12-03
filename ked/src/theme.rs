@@ -113,6 +113,7 @@ pub enum ThemeKind {
     PhosphorUltraviolet,
     Sakura,
     Tempest,
+    Obsidian,
 }
 
 impl ThemeKind {
@@ -187,6 +188,7 @@ impl ThemeKind {
             ThemeKind::PhosphorUltraviolet => phosphor_ultraviolet(),
             ThemeKind::Sakura => sakura(),
             ThemeKind::Tempest => tempest(),
+            ThemeKind::Obsidian => obsidian(),
         }
     }
 
@@ -261,6 +263,7 @@ impl ThemeKind {
             ThemeKind::PhosphorUltraviolet => "phosphor-ultraviolet",
             ThemeKind::Sakura => "sakura",
             ThemeKind::Tempest => "tempest",
+            ThemeKind::Obsidian => "obsidian",
         }
     }
 
@@ -335,6 +338,7 @@ impl ThemeKind {
             ThemeKind::PhosphorUltraviolet,
             ThemeKind::Sakura,
             ThemeKind::Tempest,
+            ThemeKind::Obsidian,
         ]
     }
 
@@ -443,6 +447,7 @@ impl ThemeKind {
             "phosphor-ultraviolet" | "phosphor_ultraviolet" | "phosphor ultraviolet" | "ultraviolet" => Some(ThemeKind::PhosphorUltraviolet),
             "sakura" | "blossom" => Some(ThemeKind::Sakura),
             "tempest" | "storm" | "thunderstorm" => Some(ThemeKind::Tempest),
+            "obsidian" | "volcanic-glass" => Some(ThemeKind::Obsidian),
             _            => None,
         }
     }
@@ -2094,7 +2099,7 @@ mod tests {
 
     #[test]
     fn every_theme_is_constructible_and_named() {
-        assert_eq!(ThemeKind::all().len(), 68);
+        assert_eq!(ThemeKind::all().len(), 69);
         for k in ThemeKind::all() {
             let _ = k.theme();
             assert_eq!(ThemeKind::from_str(k.name()), Some(*k), "{}", k.name());
@@ -2622,5 +2627,35 @@ fn tempest() -> Theme {
         property:      fg(Color::Rgb(0xe1, 0xe8, 0xf5)),
         operator:      fg(Color::Rgb(0xb8, 0xc5, 0xff)),
         punctuation:   fg(Color::Rgb(0x56, 0x61, 0x7a)),
+    }
+}
+
+fn obsidian() -> Theme {
+    // Volcanic glass: violet-grey sheen keywords, cold white types, pale
+    // ice strings and one ember orange for numbers, on near-pure black.
+    // Same palette as the kitty, nvim and kshell Obsidian themes.
+    Theme {
+        fg:            Color::Rgb(0xde, 0xdc, 0xe6),
+        bg:            Color::Rgb(0x05, 0x05, 0x06),
+        selection_bg:  Color::Rgb(0x26, 0x23, 0x2f),
+        line_number:   Style::new().fg(Color::Rgb(0x5e, 0x5a, 0x6e)),
+        tilde:         Style::new().fg(Color::Rgb(0x1c, 0x1b, 0x22)),
+        status_bg:     Color::Rgb(0x14, 0x13, 0x18),
+        status_fg:     Color::Rgb(0xde, 0xdc, 0xe6),
+        border:        Color::Rgb(0xab, 0xa3, 0xc9),
+        keyword:       fg_bold(Color::Rgb(0xab, 0xa3, 0xc9)),
+        builtin:       fg(Color::Rgb(0xd4, 0xce, 0xe8)),
+        rstype:        fg_bold(Color::Rgb(0xf1, 0xf3, 0xfa)),
+        function:      fg(Color::Rgb(0xff, 0xff, 0xff)),
+        lifetime:      fg_italic(Color::Rgb(0x8e, 0x9c, 0xde)),
+        string:        fg(Color::Rgb(0xa9, 0xc6, 0xe8)),
+        fstring_prefix:fg_bold(Color::Rgb(0xcc, 0xde, 0xf2)),
+        comment:       fg_italic(Color::Rgb(0x5e, 0x5a, 0x6e)),
+        number:        fg(Color::Rgb(0xff, 0x6a, 0x2b)),
+        constant:      fg_bold(Color::Rgb(0xff, 0x9a, 0x6a)),
+        decorator:     fg_italic(Color::Rgb(0x8e, 0x9c, 0xde)),
+        property:      fg(Color::Rgb(0xde, 0xdc, 0xe6)),
+        operator:      fg(Color::Rgb(0xd4, 0xce, 0xe8)),
+        punctuation:   fg(Color::Rgb(0x5e, 0x5a, 0x6e)),
     }
 }

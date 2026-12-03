@@ -36,7 +36,8 @@ pub struct Config {
     pub animations: bool,
 
     /// The flagship themes' animations (stark, arcane, neon, eclipse,
-    /// abyss, forge, frost, phosphor, sakura, tempest): ambient life, a
+    /// abyss, forge, frost, phosphor, sakura, tempest, obsidian): ambient
+    /// life, a
     /// horizon past the end of the file, and
     /// reactions to typing, deleting, saving.  Needs `animations`.
     #[serde(default = "default_animations")]
@@ -187,7 +188,8 @@ pub fn example() -> String {
          # github-light, tokyonight-day, rosepine-dawn, everforest-light,\n\
          # stark, arcane (and arcane-bloodmoon, arcane-verdant,\n\
          # arcane-moonsteel), neon, eclipse, abyss, forge, frost, phosphor\n\
-         # (and phosphor-ultraviolet), sakura, tempest — or \"kshell\" to wear\n\
+         # (and phosphor-ultraviolet), sakura, tempest, obsidian — or\n\
+         # \"kshell\" to wear\n\
          # whatever theme the kshell desktop has on\n\
          theme          = \"oxocarbon\"\n\
          transparent    = false      # let the terminal background show through\n\
