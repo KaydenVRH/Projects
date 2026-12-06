@@ -725,10 +725,12 @@ impl Editor {
         // Always solid, whatever `transparent` and `opacity` do to the rest:
         // the theme's own status colour (or, for a theme without one, its
         // background lifted a little toward the text).
+        // Lifted toward the accent, so it reads as a bar on dark themes.
         let base = self.theme.theme();
+        let base_accent = base.keyword.fg.unwrap_or(base.fg);
         let bar_bg = match base.status_bg {
-            Color::Reset => blend_colors(base.bg, base.fg, 0.0, 0.08),
-            c => c,
+            Color::Reset => blend_colors(base.bg, base_accent, 0.0, 0.18),
+            c => blend_colors(c, base_accent, 0.0, 0.18),
         };
         f.render_widget(Block::default().style(Style::new().bg(bar_bg)), area);
         let accent = theme.keyword.fg.unwrap_or(theme.status_fg);
