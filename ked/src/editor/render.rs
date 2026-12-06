@@ -729,8 +729,8 @@ impl Editor {
         let base = self.theme.theme();
         let base_accent = base.keyword.fg.unwrap_or(base.fg);
         let bar_bg = match base.status_bg {
-            Color::Reset => blend_colors(base.bg, base_accent, 0.0, 0.18),
-            c => blend_colors(c, base_accent, 0.0, 0.18),
+            Color::Reset => blend_colors(base.bg, base_accent, 0.0, 0.13),
+            c => blend_colors(c, base_accent, 0.0, 0.13),
         };
         f.render_widget(Block::default().style(Style::new().bg(bar_bg)), area);
         let accent = theme.keyword.fg.unwrap_or(theme.status_fg);
