@@ -722,6 +722,15 @@ impl Editor {
     /// line over, after its own pill.
     pub(super) fn render_status(&self, f: &mut Frame, area: Rect, _width: usize, theme: &Theme) {
         f.render_widget(ratatui::widgets::Clear, area);
+        // Always solid, whatever `transparent` and `opacity` do to the rest:
+        // the theme's own status colour (or, for a theme without one, its
+        // background lifted a little toward the text).
+        let base = self.theme.theme();
+        let bar_bg = match base.status_bg {
+            Color::Reset => blend_colors(base.bg, base.fg, 0.0, 0.08),
+            c => c,
+        };
+        f.render_widget(Block::default().style(Style::new().bg(bar_bg)), area);
         let accent = theme.keyword.fg.unwrap_or(theme.status_fg);
         let second = theme.function.fg.or(theme.string.fg).unwrap_or(accent);
         let dim = Style::new().fg(theme.comment.fg.unwrap_or(theme.fg));
