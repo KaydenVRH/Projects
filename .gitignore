@@ -23,3 +23,4 @@ target/
 
 # The Homebrew tap: its own repo too.
 /homebrew-tap/
+/recall/
