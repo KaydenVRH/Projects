@@ -58,11 +58,11 @@ impl Editor {
 
         f.render_widget(Clear, popup);
 
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .title(" Shell — type exit to close ")
-            .title_style(Style::new().fg(theme.fg).bg(theme.status_bg))
-            .border_style(Style::new().fg(theme.border));
+        let block = overlay_block("shell", self._frame, self.animations, &theme)
+            .title_bottom(Line::from(Span::styled(
+                " type exit to close ",
+                Style::new().fg(theme.comment.fg.unwrap_or(theme.fg)),
+            )).right_aligned());
         let inner = block.inner(popup);
         f.render_widget(block, popup);
 

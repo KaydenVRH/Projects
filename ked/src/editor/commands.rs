@@ -189,6 +189,18 @@ impl Editor {
                 self.flair.enabled = !self.flair.enabled;
                 self.flash = Some(format!("flair {}", if self.flair.enabled { "on" } else { "off" }));
             }
+            // :frame — the editor's titled panel on/off
+            "frame" => {
+                self.frame = !self.frame;
+                self.view_rows = 0;
+                self.view_cols = 0;
+                self.flash = Some(format!("frame {}", if self.frame { "on" } else { "off" }));
+            }
+            // :cursorline — tint the cursor's line on/off
+            "cursorline" | "cul" => {
+                self.cursorline = !self.cursorline;
+                self.flash = Some(format!("cursorline {}", if self.cursorline { "on" } else { "off" }));
+            }
             // :theme <name> — switch theme
             "theme" if parts.len() > 1 => {
                 let name = parts[1].to_lowercase();
@@ -231,7 +243,7 @@ impl Editor {
                 self.cy = line.min(self.lines.len().saturating_sub(1));
                 self.cx = 0;
                 self.left = 0;
-                let page = (self.terminal_height() as usize).saturating_sub(2).max(1);
+                let page = self.page_rows().max(1);
                 self.top = self.cy.saturating_sub(page / 2);
                 self.clamp_scroll();
             }

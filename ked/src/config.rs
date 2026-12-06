@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use serde::Deserialize;
 
 /// User configuration loaded from `~/.config/ked/config.toml`.
-#[derive(Deserialize, Default)]
+#[derive(Deserialize)]
 pub struct Config {
     /// Theme name (default, mono, monokai, solarized, nord, gruvbox,
     /// bi, blue-lagoon, catppuccin, tokyonight, amber, dracula, onedark,
@@ -48,6 +48,19 @@ pub struct Config {
     /// Defaults to true.
     #[serde(default = "default_true")]
     pub bar_stats: bool,
+
+    /// Draw the editor in a rounded, themed panel titled with the file
+    /// (with a scrollbar on its edge).  `:frame` toggles it.
+    #[serde(default = "default_true")]
+    pub frame: bool,
+
+    /// Tint the line the cursor is on, and light its number.
+    #[serde(default = "default_true")]
+    pub cursorline: bool,
+
+    /// Lines kept visible above and below the cursor when scrolling.
+    #[serde(default = "default_scrolloff")]
+    pub scrolloff: usize,
 
     /// Set the colour fx mode at startup.
     /// 0 = off, 1 = gentle, 2 = breathing, 3 = warm.
@@ -107,6 +120,15 @@ fn default_week_start() -> String {
     "monday".to_string()
 }
 
+/// The documented defaults, the same as an empty config file.  (A derived
+/// `Default` would turn animations and the info bar off and make the chrome
+/// fully transparent whenever there's no config file, or a bad one.)
+impl Default for Config {
+    fn default() -> Self {
+        toml::from_str("").expect("an empty config parses")
+    }
+}
+
 impl Default for MemoryConfig {
     fn default() -> Self {
         MemoryConfig {
@@ -121,6 +143,10 @@ impl Default for MemoryConfig {
 
 const fn default_filetree_width() -> u16 {
     30
+}
+
+const fn default_scrolloff() -> usize {
+    3
 }
 
 const fn default_animations() -> bool {
@@ -196,6 +222,9 @@ pub fn example() -> String {
          animations     = true       # tab shimmer, rainbow dashes, splash\n\
          flair          = true       # flagship themes come alive (:flair toggles)\n\
          bar_stats      = true       # language/buffers/clock context bar\n\
+         frame          = true       # the editor in a titled panel (:frame toggles)\n\
+         cursorline     = true       # tint the cursor's line\n\
+         scrolloff      = 3          # lines kept in view around the cursor\n\
          status_bar_top = false      # status bar above the buffer bar\n\
          fx_mode        = 0          # 0 off, 1 gentle, 2 breathing, 3 warm\n\
          opacity        = 1.0        # UI chrome opacity, 0.0–1.0\n\
@@ -258,6 +287,9 @@ mod tests {
             "animations",
             "flair",
             "bar_stats",
+            "frame",
+            "cursorline",
+            "scrolloff",
             "fx_mode",
             "opacity",
             "alt_scroll",

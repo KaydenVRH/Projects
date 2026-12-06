@@ -57,21 +57,21 @@ impl Editor {
 
             // ── page motion ──
             KeyCode::PageUp => {
-                let page = (self.terminal_height() as usize).saturating_sub(2).max(1);
+                let page = self.page_rows().max(1);
                 self.cy = self.cy.saturating_sub(page / 2);
             }
             KeyCode::PageDown => {
-                let page = (self.terminal_height() as usize).saturating_sub(2).max(1);
+                let page = self.page_rows().max(1);
                 self.cy = min(self.cy + page / 2, self.lines.len().saturating_sub(1));
             }
             // vim-style half-page scroll.
             KeyCode::Char('d') if key.modifiers == KeyModifiers::CONTROL => {
-                let page = (self.terminal_height() as usize / 2).max(1);
+                let page = (self.page_rows() / 2).max(1);
                 self.cy = min(self.cy + page, self.lines.len().saturating_sub(1));
                 self.cx = self.cx.min(self.lines[self.cy].len());
             }
             KeyCode::Char('u') if key.modifiers == KeyModifiers::CONTROL => {
-                let page = (self.terminal_height() as usize / 2).max(1);
+                let page = (self.page_rows() / 2).max(1);
                 self.cy = self.cy.saturating_sub(page);
                 self.cx = self.cx.min(self.lines[self.cy].len());
             }
@@ -369,12 +369,12 @@ impl Editor {
             }
             // vim-style half-page scroll (extends the selection).
             KeyCode::Char('d') if key.modifiers == KeyModifiers::CONTROL => {
-                let page = (self.terminal_height() as usize / 2).max(1);
+                let page = (self.page_rows() / 2).max(1);
                 self.cy = min(self.cy + page, self.lines.len().saturating_sub(1));
                 self.cx = self.cx.min(self.lines[self.cy].len());
             }
             KeyCode::Char('u') if key.modifiers == KeyModifiers::CONTROL => {
-                let page = (self.terminal_height() as usize / 2).max(1);
+                let page = (self.page_rows() / 2).max(1);
                 self.cy = self.cy.saturating_sub(page);
                 self.cx = self.cx.min(self.lines[self.cy].len());
             }

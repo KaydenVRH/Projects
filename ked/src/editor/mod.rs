@@ -47,7 +47,7 @@ use ratatui::{
     layout::{Alignment, Constraint, Layout, Position, Rect},
     style::{Color, Style, Modifier},
     text::{Line, Span, Text},
-    widgets::{Block, Borders, Clear, List, ListItem, Paragraph, Wrap},
+    widgets::{Block, BorderType, Borders, Clear, List, ListItem, Paragraph, Wrap},
 };
 
 use crate::highlight;
@@ -366,6 +366,15 @@ pub struct Editor {
     pub status_bar_top: bool,
     pub animations: bool,
     pub bar_stats: bool,
+    /// The editor in a titled panel (`:frame`).
+    pub frame: bool,
+    pub cursorline: bool,
+    pub scrolloff: usize,
+    /// The text area the last frame drew: rows, and columns after the
+    /// gutter.  Scrolling uses these, so a frame, the file tree or the
+    /// preview pane never leave the cursor off screen.  0 = not drawn yet.
+    pub view_rows: u16,
+    pub view_cols: u16,
     pub alt_scroll: usize,
     pub opacity: f32,
     pub _frame: u64,
@@ -539,6 +548,11 @@ impl Editor {
             status_bar_top: cfg.status_bar_top,
             animations: cfg.animations,
             bar_stats: cfg.bar_stats,
+            frame: cfg.frame,
+            cursorline: cfg.cursorline,
+            scrolloff: cfg.scrolloff,
+            view_rows: 0,
+            view_cols: 0,
             alt_scroll: cfg.alt_scroll.max(1),
             opacity: cfg.opacity.max(0.0).min(1.0),
             _frame: 0,
@@ -1126,18 +1140,25 @@ impl Editor {
 
         // Vertical: make sure the cursor line is on screen.  Reserve
         // one row for the buffer bar and one for the status bar.
-        let height = self.terminal_height() as usize;
-        let page_lines = height.saturating_sub(2).max(1);
-        if self.cy < self.top {
-            self.top = self.cy;
+        let page_lines = self.page_rows();
+        // Keep `scrolloff` lines of context around the cursor (less on a
+        // tiny view, so the cursor can always reach every line).
+        let off = self.scrolloff.min(page_lines.saturating_sub(1) / 2);
+        if self.cy < self.top + off {
+            self.top = self.cy.saturating_sub(off);
         }
-        if self.cy >= self.top + page_lines {
-            self.top = self.cy.saturating_sub(page_lines) + 1;
+        if self.cy + off >= self.top + page_lines {
+            self.top = (self.cy + off + 1).saturating_sub(page_lines);
         }
+        let max_top = self.lines.len().saturating_sub(1);
+        self.top = self.top.min(max_top);
 
         // Horizontal: make sure the cursor column is on screen.
-        let width = self.terminal_width() as usize;
-        let visible_cols = width.saturating_sub(gutter);
+        let visible_cols = if self.view_cols > 0 {
+            self.view_cols as usize
+        } else {
+            (self.terminal_width() as usize).saturating_sub(gutter)
+        };
         if visible_cols == 0 {
             return;
         }
@@ -1219,6 +1240,16 @@ impl Editor {
             }
         }
         next
+    }
+
+    /// Rows of text on screen: what the last frame drew, else the
+    /// terminal less its two bars.
+    pub(super) fn page_rows(&self) -> usize {
+        if self.view_rows > 0 {
+            self.view_rows as usize
+        } else {
+            (self.terminal_height() as usize).saturating_sub(2).max(1)
+        }
     }
 
     /// Height of the terminal (from the last rendered frame or default).

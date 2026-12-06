@@ -396,6 +396,7 @@ impl Editor {
             Line::from("  x X D C s S J ~ r<c> p P * #   . repeats the last change"),
             Line::from("  :s/old/new/gi  :%s/…  :a,bs/…   regex, $1 or & in the replacement"),
             Line::from("  :flair toggles the flagship themes' animations (stark arcane neon eclipse abyss forge frost phosphor sakura tempest obsidian)"),
+            Line::from("  :frame toggles the editor's panel · :cursorline (:cul) the cursor's line tint"),
             Line::from(""),
             Line::from(Span::styled("Buffers & Files", theme.keyword)),
             Line::from(format!(

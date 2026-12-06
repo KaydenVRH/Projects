@@ -132,6 +132,9 @@ impl Editor {
         let is_splash = self.filename.is_none()
             && self.lines.len() == 1
             && self.lines[0].is_empty();
+        // The editor's panel: drawn first, the text goes inside it.
+        let framed = self.frame && !is_splash && editor_area.width >= 30 && editor_area.height >= 6;
+        let editor_area = if framed { self.render_frame(f, editor_area, &theme) } else { editor_area };
         let is_visual = self.state == State::Visual;
         let sel_bounds = if is_visual {
             self.selection_anchor.filter(|&(ay, ax)| ay != self.cy || ax != self.cx)
@@ -148,6 +151,18 @@ impl Editor {
         let mut lines_vec: Vec<Line> = Vec::new();
         let visible_lines = editor_area.height as usize;
         let visible_content_cols = editor_area.width.saturating_sub(gutter as u16) as usize;
+        self.view_rows = editor_area.height;
+        self.view_cols = visible_content_cols as u16;
+        // The cursor's line: tinted, with its number lit in the accent.
+        let accent = theme.keyword.fg.unwrap_or(theme.fg);
+        // Blended from the theme's own background, so it shows on a
+        // transparent one too.
+        let base_bg = self.theme.theme().bg;
+        let cursor_bg = if self.cursorline && !is_visual && color_to_rgb(base_bg).is_some() {
+            Some(blend_colors(base_bg, accent, 0.0, 0.09))
+        } else {
+            None
+        };
 
         // Inline images (kitty graphics protocol): find the markdown
         // references in view and the cell rectangle each occupies.
@@ -168,8 +183,10 @@ impl Editor {
 
         for row in 0..visible_lines {
             let buf_row = self.top + row;
-            let style = Style::new().fg(theme.fg).bg(theme.bg);
-            let line_style = Style::new().bg(theme.bg);
+            let on_cursor = buf_row == self.cy && cursor_bg.is_some();
+            let row_bg = if on_cursor { cursor_bg.unwrap() } else { theme.bg };
+            let style = Style::new().fg(theme.fg).bg(row_bg);
+            let line_style = Style::new().bg(row_bg);
 
             if buf_row >= self.lines.len() {
                 // Past EOF: show "~" filler lines (like vim).
@@ -204,12 +221,16 @@ impl Editor {
 
             // (a) line number gutter
             let line_num = format!("{:>width$}", buf_row + 1, width = gutter - 1);
-            let num_span = Span::styled(line_num, theme.line_number);
+            let num_span = if buf_row == self.cy {
+                Span::styled(line_num, Style::new().fg(accent).add_modifier(Modifier::BOLD))
+            } else {
+                Span::styled(line_num, theme.line_number)
+            };
             // The bar after the number carries the git mark.
             let bar_span = match self.git.mark(buf_row) {
                 LineChange::Added => Span::styled("┃", Style::new().fg(GIT_ADDED)),
                 LineChange::Changed => Span::styled("┃", Style::new().fg(GIT_CHANGED)),
-                LineChange::None => Span::styled("│", theme.line_number),
+                LineChange::None => Span::styled(if self.frame { " " } else { "│" }, theme.line_number),
             };
 
             // (b) highlighted content (tree-sitter, cached per edit).
@@ -400,14 +421,9 @@ impl Editor {
         self.render_status(f, status_area, width, &theme);
 
         // ── 4. cursor position ───────────────────────────────────
-        let prompt: Option<(&str, &str)> = match self.state {
-            State::Command => Some((":", self.cmd_buf.as_str())),
-            State::Search => Some(("/", self.search_query.as_str())),
-            State::Memo => Some(("Remember: ", self.memo_buf.as_str())),
-            _ => None,
-        };
-        if let Some((prefix, buf)) = prompt {
-            let pw = col_width(prefix) as u16;
+        if let Some((prefix, buf)) = self.prompt_parts() {
+            // The pill: its two rounded ends, the trimmed label, a space.
+            let pw = col_width(prefix.trim()) as u16 + 3;
             let buf_width = status_area.width.saturating_sub(pw).max(1);
             let (_, off) = prompt_view(buf, self.prompt_cursor, buf_width);
             let x = (status_area.x + pw + off)
@@ -492,29 +508,140 @@ impl Editor {
         };
     }
 
+    // ── the editor's panel ───────────────────────────────────────
+
+    /// The panel around the text: a rounded frame in the theme's colours,
+    /// titled with the file (and a dot when it has unsaved changes), the
+    /// language and length on the right, the folder and the position along
+    /// the bottom, and a scrollbar down the right edge.  Returns the area
+    /// inside it.
+    pub(super) fn render_frame(&self, f: &mut Frame, area: Rect, theme: &Theme) -> Rect {
+        let accent = theme.keyword.fg.unwrap_or(theme.fg);
+        let second = theme.function.fg.or(theme.string.fg).unwrap_or(accent);
+        let dim = theme.comment.fg.unwrap_or(theme.fg);
+        // Lit while the editor has the keyboard; plain under a popup.
+        let typing_here = matches!(
+            self.state,
+            State::Normal | State::Visual | State::Command | State::Search | State::Memo
+        );
+        let edge = if typing_here {
+            blend_colors(theme.border, accent, 0.0, 0.5)
+        } else {
+            theme.border
+        };
+        let mark = frame_mark(self._frame, self.animations);
+
+        let path = self.filename.as_deref().unwrap_or("");
+        let (dir, name) = match path.rsplit_once('/') {
+            Some((d, n)) => (d.to_string(), n.to_string()),
+            None => (String::new(), if path.is_empty() { "[No Name]".to_string() } else { path.to_string() }),
+        };
+        let lang = highlight::detect_lang(self.filename.as_deref(), self.lines.first().map(|s| s.as_str())).name();
+        let total = self.lines.len().max(1);
+
+        let mut title = vec![
+            Span::styled(format!(" {mark} "), Style::new().fg(accent)),
+            Span::styled(name, Style::new().fg(theme.fg).add_modifier(Modifier::BOLD)),
+        ];
+        if self.modified {
+            title.push(Span::styled(" ●", Style::new().fg(second)));
+        }
+        title.push(Span::raw(" "));
+        let info = Line::from(vec![
+            Span::styled(format!(" {lang}"), Style::new().fg(second)),
+            Span::styled(format!(" · {total} lines "), Style::new().fg(dim)),
+        ])
+        .right_aligned();
+
+        // Where you are: line, column, and how far down.
+        let page = area.height.saturating_sub(2) as usize;
+        let pct = if total <= page {
+            "all".to_string()
+        } else if self.top == 0 {
+            "top".to_string()
+        } else if self.top + page >= total {
+            "end".to_string()
+        } else {
+            format!("{}%", (self.top * 100) / (total - page).max(1))
+        };
+        let pos = Line::from(vec![
+            Span::styled(format!(" {}", self.cy + 1), Style::new().fg(theme.fg)),
+            Span::styled(format!(":{} ", self.cx + 1), Style::new().fg(dim)),
+            Span::styled(format!("· {pct} "), Style::new().fg(dim)),
+        ])
+        .right_aligned();
+        let home = std::env::var("HOME").unwrap_or_default();
+        let shown_dir = if !home.is_empty() && dir.starts_with(&home) {
+            format!("~{}", &dir[home.len()..])
+        } else {
+            dir
+        };
+        let max_dir = (area.width as usize).saturating_sub(30);
+        let folder = Line::from(Span::styled(
+            if shown_dir.is_empty() { String::new() } else { format!(" {} ", elide_left(&shown_dir, max_dir)) },
+            Style::new().fg(dim),
+        ));
+
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_type(BorderType::Rounded)
+            .border_style(Style::new().fg(edge))
+            .style(Style::new().bg(theme.bg))
+            .title_top(Line::from(title))
+            .title_top(info)
+            .title_bottom(folder)
+            .title_bottom(pos);
+        let inner = block.inner(area);
+        f.render_widget(Clear, area);
+        f.render_widget(block, area);
+
+        // The scrollbar: a thumb on the right edge, sized to the view.
+        let h = inner.height as usize;
+        if total > h && h > 2 {
+            let thumb = ((h * h) / total).clamp(1, h);
+            let start = ((h - thumb) * self.top) / (total - h).max(1);
+            let x = area.right().saturating_sub(1);
+            let buf = f.buffer_mut();
+            for i in 0..h {
+                let on = i >= start && i < start + thumb;
+                if let Some(cell) = buf.cell_mut((x, inner.y + i as u16)) {
+                    if on {
+                        cell.set_symbol("┃").set_fg(accent);
+                    }
+                }
+            }
+        }
+        inner
+    }
+
     // ── status bar ───────────────────────────────────────────────
 
-    /// Render a one‑line buffer (tab) bar at the top of the screen.
+    /// The top bar: a `✦ ked` mark, the open buffers as pills (the current
+    /// one filled with the accent, a dot on unsaved ones), and on the right
+    /// (with `bar_stats`) the language, git, what's playing and the clock.
     pub(super) fn render_buffer_bar(&self, f: &mut Frame, area: Rect, theme: &Theme) {
-        // Split: tabs on the left, editor context + music + clock on
-        // the right (when bar_stats is on).  The right side sizes
-        // itself to its content, so it collapses when nothing is
-        // playing and grows (up to a cap) to fit the song name.
-        let lang = highlight::detect_lang(
-            self.filename.as_deref(),
-            self.lines.first().map(|s| s.as_str()),
-        )
-        .name();
-        let buf_str = if self.buffers.len() > 1 {
-            format!(" {}/{} ", self.current + 1, self.buffers.len())
-        } else {
-            String::new()
-        };
-        let mut context = format!(" {lang} {buf_str}{}L", self.lines.len());
+        let accent = theme.keyword.fg.unwrap_or(theme.status_fg);
+        let second = theme.function.fg.or(theme.string.fg).unwrap_or(accent);
+        let dim = theme.comment.fg.unwrap_or(theme.fg);
+        let bar_bg = theme.bg;
+        let sep = || Span::styled("  ·  ", Style::new().fg(blend_colors(dim, bar_bg, 0.0, 0.35)));
+
+        // ── right: context ──
+        let lang = highlight::detect_lang(self.filename.as_deref(), self.lines.first().map(|s| s.as_str())).name();
+        let mut right: Vec<Span> = vec![Span::styled(lang.to_string(), Style::new().fg(second))];
+        if self.buffers.len() > 1 {
+            right.push(sep());
+            right.push(Span::styled(format!("{}/{}", self.current + 1, self.buffers.len()), Style::new().fg(dim)));
+        }
         if let Some(branch) = &self.git.branch {
-            context.push_str(&format!("  {branch}"));
-            if self.git.added > 0 { context.push_str(&format!(" +{}", self.git.added)); }
-            if self.git.changed > 0 { context.push_str(&format!(" ~{}", self.git.changed)); }
+            right.push(sep());
+            right.push(Span::styled(format!(" {branch}"), Style::new().fg(theme.fg)));
+            if self.git.added > 0 {
+                right.push(Span::styled(format!(" +{}", self.git.added), Style::new().fg(GIT_ADDED)));
+            }
+            if self.git.changed > 0 {
+                right.push(Span::styled(format!(" ~{}", self.git.changed), Style::new().fg(GIT_CHANGED)));
+            }
         }
         let music = now_playing_text(
             self.music_player.playing,
@@ -522,230 +649,170 @@ impl Editor {
             self._frame,
             MUSIC_MAX,
         );
-        let clock = chrono::Local::now().format(" %H:%M:%S").to_string();
-
-        // Segments joined by dim `│` separators so the scrolling song
-        // name reads as its own thing.
-        let plain = Style::new().fg(theme.status_fg).bg(theme.status_bg);
-        let dim = Style::new()
-            .fg(theme.comment.fg.unwrap_or(theme.status_fg))
-            .bg(theme.status_bg);
-        let mut bar_spans: Vec<Span> = vec![Span::styled(context.clone(), plain)];
-        let mut text_w = context.chars().count();
         if !music.is_empty() {
-            bar_spans.push(Span::styled(" │ ", dim));
-            bar_spans.push(Span::styled(music.clone(), plain));
-            text_w += 3 + music.chars().count();
+            right.push(sep());
+            right.push(Span::styled(music.trim().to_string(), Style::new().fg(second)));
         }
-        bar_spans.push(Span::styled(" │ ", dim));
-        bar_spans.push(Span::styled(clock.clone(), plain));
-        text_w += 3 + clock.chars().count();
-        bar_spans.push(Span::styled(" ", plain));
-        text_w += 1;
-
+        right.push(sep());
+        right.push(Span::styled(chrono::Local::now().format("%H:%M").to_string(), Style::new().fg(theme.fg)));
+        right.push(Span::raw(" "));
+        let right = Line::from(right);
         let info_w = if self.bar_stats {
-            (text_w as u16 + 1).min(area.width.saturating_sub(24))
+            (right.width() as u16).min(area.width.saturating_sub(24))
         } else {
             0
         };
-        let [tabs_area, info_area] = Layout::horizontal([
-            Constraint::Min(1),
-            Constraint::Length(info_w),
-        ])
-        .areas(area);
+        let [tabs_area, info_area] =
+            Layout::horizontal([Constraint::Min(1), Constraint::Length(info_w)]).areas(area);
 
-        // Tab shimmer
-        let active_bg = if self.animations {
-            let pulse = 0.5 + 0.5 * (self._frame as f64 * 0.12).sin();
-            blend_colors(theme.status_bg, theme.status_fg, 0.0, (pulse * 0.10) as f32)
-        } else {
-            theme.status_bg
-        };
-
-        let items: Vec<Span> = self
-            .buffers
-            .iter()
-            .enumerate()
-            .flat_map(|(i, buf)| {
-                let is_current = i == self.current;
-                let name = buf
-                    .filename
-                    .as_deref()
-                    .map(|p| p.rsplit('/').next().unwrap_or(p))
-                    .unwrap_or("[No Name]");
-                let mod_flag = if buf.modified { " +" } else { "" };
-                let label = format!(" {name}{mod_flag} ");
-                let tab_bg = if is_current { active_bg } else { theme.bg };
-                let tab_fg = if is_current { theme.status_fg }
-                    else { theme.comment.fg.unwrap_or(theme.fg) };
-                let tab_style = Style::new().fg(tab_fg).bg(tab_bg);
-                let edge_style = Style::new().fg(tab_bg).bg(theme.bg);
-                let show_pills = is_current && tab_bg != Color::Reset;
-                if show_pills {
-                    vec![
-                        Span::styled("", edge_style),
-                        Span::styled(label, tab_style),
-                        Span::styled("", edge_style),
-                    ]
-                } else if is_current {
-                    vec![Span::styled(label, tab_style)]
-                } else {
-                    vec![
-                        Span::styled(label, tab_style),
-                    ]
+        // ── left: the mark, then the buffers ──
+        let mark = frame_mark(self._frame, self.animations);
+        let mut tabs: Vec<Span> = vec![
+            Span::styled(format!(" {mark} "), Style::new().fg(accent)),
+            Span::styled("ked ", Style::new().fg(theme.fg).add_modifier(Modifier::BOLD)),
+        ];
+        for (i, buf) in self.buffers.iter().enumerate() {
+            let name = buf
+                .filename
+                .as_deref()
+                .map(|p| p.rsplit('/').next().unwrap_or(p))
+                .unwrap_or("[No Name]");
+            let modified = if i == self.current { self.modified } else { buf.modified };
+            tabs.push(Span::raw(" "));
+            if i == self.current {
+                let ink = crate::theme::contrast_fg(accent);
+                let pill = Style::new().fg(ink).bg(accent).add_modifier(Modifier::BOLD);
+                tabs.push(Span::styled("\u{e0b6}", Style::new().fg(accent)));
+                tabs.push(Span::styled(name.to_string(), pill));
+                if modified {
+                    tabs.push(Span::styled(" ●", Style::new().fg(ink).bg(accent)));
                 }
-            })
-            .collect::<Vec<_>>();
-
-        f.render_widget(
-            Paragraph::new(Line::from(items)).style(Style::new().bg(theme.bg)),
-            tabs_area,
-        );
-
-        // ── right side: context + music + clock ──
-        if !self.bar_stats {
-            return;
+                tabs.push(Span::styled("\u{e0b4}", Style::new().fg(accent)));
+            } else {
+                tabs.push(Span::styled(format!(" {name}"), Style::new().fg(dim)));
+                if modified {
+                    tabs.push(Span::styled(" ●", Style::new().fg(second)));
+                }
+                tabs.push(Span::raw(" "));
+            }
         }
-
-        let [sep_area, text_area] = Layout::horizontal([
-            Constraint::Length(1),
-            Constraint::Min(1),
-        ])
-        .areas(info_area);
-        f.render_widget(
-            Paragraph::new(Line::from(Span::styled(
-                if theme.status_bg == Color::Reset { " " } else { "" },
-                Style::new().fg(theme.status_bg).bg(theme.bg))))
-            .style(Style::new().bg(theme.status_bg)),
-            sep_area,
-        );
-        f.render_widget(
-            Paragraph::new(Line::from(bar_spans))
-                .alignment(Alignment::Right)
-                .style(Style::new().bg(theme.status_bg)),
-            text_area,
-        );
+        f.render_widget(Paragraph::new(Line::from(tabs)).style(Style::new().bg(bar_bg)), tabs_area);
+        if self.bar_stats {
+            f.render_widget(
+                Paragraph::new(right).alignment(Alignment::Right).style(Style::new().bg(bar_bg)),
+                info_area,
+            );
+        }
     }
 
-    /// Render the status bar at the bottom of the screen — lualine
-    /// style: a coloured mode block on the left, and everything else
-    /// floating on a transparent background.
+    /// The prompt on the status line, if one is open: its label (drawn as a
+    /// pill) and what's been typed.  The cursor is placed from this too.
+    pub(super) fn prompt_parts(&self) -> Option<(&'static str, &str)> {
+        match self.state {
+            State::Command => Some((" : ", self.cmd_buf.as_str())),
+            State::Search => Some((" / ", self.search_query.as_str())),
+            State::Memo => Some((" remember ", self.memo_buf.as_str())),
+            _ => None,
+        }
+    }
+
+    /// The status bar: a rounded pill for the mode, the file's folder (dim)
+    /// and name, and on the right reminders and the theme (and the position,
+    /// when the panel isn't showing it).  A prompt or a message takes the
+    /// line over, after its own pill.
     pub(super) fn render_status(&self, f: &mut Frame, area: Rect, _width: usize, theme: &Theme) {
         f.render_widget(ratatui::widgets::Clear, area);
+        let accent = theme.keyword.fg.unwrap_or(theme.status_fg);
+        let second = theme.function.fg.or(theme.string.fg).unwrap_or(accent);
+        let dim = Style::new().fg(theme.comment.fg.unwrap_or(theme.fg));
 
-        // Flash / command / search take over the whole line (plain
-        // floating text, no background fill).
-        if let Some(ref msg) = self.flash {
-            let bar = Paragraph::new(Line::from(Span::styled(
-                format!(" {msg} "),
-                Style::new().fg(theme.fg),
-            )));
-            f.render_widget(bar, area);
-            return;
-        }
-        // Active prompt (command / search / remember): fixed accent
-        // prefix + horizontally scrolled editable text.
-        let prompt: Option<(&str, &str)> = match self.state {
-            State::Command => Some((":", self.cmd_buf.as_str())),
-            State::Search => Some(("/", self.search_query.as_str())),
-            State::Memo => Some(("Remember: ", self.memo_buf.as_str())),
-            _ => None,
+        let pill = |label: &str, colour: Color| -> Vec<Span<'static>> {
+            vec![
+                Span::styled("\u{e0b6}", Style::new().fg(colour)),
+                Span::styled(
+                    label.to_string(),
+                    Style::new().fg(crate::theme::contrast_fg(colour)).bg(colour).add_modifier(Modifier::BOLD),
+                ),
+                Span::styled("\u{e0b4}", Style::new().fg(colour)),
+            ]
         };
-        if let Some((prefix, buf)) = prompt {
-            let pw = col_width(prefix) as u16;
+
+        if let Some((prefix, buf)) = self.prompt_parts() {
+            let pw = col_width(prefix.trim()) as u16 + 3;
             let buf_width = area.width.saturating_sub(pw).max(1);
             let (visible, _) = prompt_view(buf, self.prompt_cursor, buf_width);
-            let bar = Paragraph::new(Line::from(vec![
-                Span::styled(
-                    prefix.to_string(),
-                    Style::new()
-                        .fg(theme.keyword.fg.unwrap_or(theme.fg))
-                        .add_modifier(Modifier::BOLD),
-                ),
-                Span::styled(visible, Style::new().fg(theme.fg)),
-            ]));
-            f.render_widget(bar, area);
+            let mut spans = pill(prefix.trim(), accent);
+            spans.push(Span::raw(" "));
+            spans.push(Span::styled(visible, Style::new().fg(theme.fg)));
+            f.render_widget(Paragraph::new(Line::from(spans)), area);
             return;
         }
 
-        // ── mode block (lualine section "a") ──
-        // Bold, near-black text on a per-mode accent colour from the
-        // active theme (like the lualine config in ~/.config/nvim).
-        let (mode_text, accent) = if self.state == State::Visual {
-            (" VISUAL ", theme.rstype.fg.unwrap_or(theme.status_fg))
-        } else {
-            match self.mode {
-                Mode::Insert => (" INSERT ", theme.builtin.fg.unwrap_or(theme.status_fg)),
-                Mode::Normal => (" NORMAL ", theme.keyword.fg.unwrap_or(theme.status_fg)),
-            }
+        let (mode_text, colour) = match self.state {
+            State::Visual => ("VISUAL", theme.rstype.fg.unwrap_or(theme.status_fg)),
+            State::FileTree => ("FILES", second),
+            _ => match self.mode {
+                Mode::Insert => ("INSERT", theme.builtin.fg.unwrap_or(theme.status_fg)),
+                Mode::Normal => ("NORMAL", accent),
+            },
         };
-        let block = Span::styled(
-            mode_text,
-            Style::new()
-                .fg(crate::theme::contrast_fg(accent))
-                .bg(accent)
-                .add_modifier(Modifier::BOLD),
-        );
+        let mut left = pill(mode_text, colour);
 
-        // ── right: reminders + theme + location (dim) ──
-        let dim = Style::new().fg(theme.comment.fg.unwrap_or(theme.fg));
-        let location = format!("{}:{}", self.cy + 1, self.cx + 1);
+        if let Some(ref msg) = self.flash {
+            left.push(Span::styled(format!("  {} ", frame_mark(self._frame, self.animations)), Style::new().fg(accent)));
+            left.push(Span::styled(msg.clone(), Style::new().fg(theme.fg)));
+            f.render_widget(Paragraph::new(Line::from(left)), area);
+            return;
+        }
+
+        // ── right: reminders, theme, position ──
         let now = memory::now();
         let due = self.memory.due_count(now);
         let next = self.memory.next_due(now);
         let mut right_spans = Vec::new();
-        if due > 0 || next.is_some() {
-            let txt = match (due, next) {
-                (d, Some(n)) if d > 0 => {
-                    format!("⏰ {d} due · {}", n.format("%H:%M"))
-                }
-                (d, None) if d > 0 => format!("⏰ {d} due"),
-                (_, Some(n)) => format!("⏰ {}", n.format("%H:%M")),
-                _ => String::new(),
-            };
-            if !txt.is_empty() {
-                right_spans.push(Span::styled(
-                    txt,
-                    Style::new().fg(theme.keyword.fg.unwrap_or(theme.fg)),
-                ));
-                right_spans.push(Span::styled("  ─  ", dim));
-            }
+        let sep = || Span::styled("  ·  ", Style::new().fg(blend_colors(theme.comment.fg.unwrap_or(theme.fg), theme.bg, 0.0, 0.35)));
+        let reminder = match (due, next) {
+            (d, Some(n)) if d > 0 => format!("⏰ {d} due · next {}", n.format("%H:%M")),
+            (d, None) if d > 0 => format!("⏰ {d} due"),
+            (_, Some(n)) => format!("⏰ {}", n.format("%H:%M")),
+            _ => String::new(),
+        };
+        if !reminder.is_empty() {
+            let c = if due > 0 { second } else { theme.fg };
+            right_spans.push(Span::styled(reminder, Style::new().fg(c)));
+            right_spans.push(sep());
         }
         right_spans.push(Span::styled(self.theme.name().to_string(), dim));
-        right_spans.push(Span::styled("  ─  ", dim));
-        right_spans.push(Span::styled(location, dim));
-        right_spans.push(Span::styled(" ", dim));
+        if !self.frame {
+            right_spans.push(sep());
+            right_spans.push(Span::styled(format!("{}:{}", self.cy + 1, self.cx + 1), Style::new().fg(theme.fg)));
+        }
+        right_spans.push(Span::raw(" "));
         let right = Line::from(right_spans);
-
-        // Give the right section only the width it needs, so a long
-        // filename gets the rest of the bar instead of being clipped
-        // at the halfway point.  Always keep room for the mode block.
-        let max_right = area.width.saturating_sub(10);
+        let max_right = area.width.saturating_sub(12);
         let right_w = (right.width() as u16).min(max_right);
         let left_w = area.width.saturating_sub(right_w);
 
-        // ── left: mode block + filename (elided from the left) ──
-        let bright = Style::new().fg(theme.fg);
+        // ── left: folder (dim) and name ──
         let fname = self.filename.as_deref().unwrap_or("[No Name]");
-        let mod_str = if self.modified { " +" } else { "" };
-        let mode_w = col_width(block.content.as_ref());
-        let avail = (left_w as usize).saturating_sub(mode_w + 2 + mod_str.len());
+        let mode_w: usize = left.iter().map(|s| s.width()).sum();
+        let avail = (left_w as usize).saturating_sub(mode_w + 4);
         let shown = elide_left(fname, avail);
-        let left = Line::from(vec![
-            block,
-            Span::styled(format!("  {shown}{mod_str}"), bright),
-        ]);
+        let (dir, name) = match shown.rsplit_once('/') {
+            Some((d, n)) => (format!("{d}/"), n.to_string()),
+            None => (String::new(), shown),
+        };
+        left.push(Span::raw("  "));
+        left.push(Span::styled(dir, dim));
+        left.push(Span::styled(name, Style::new().fg(theme.fg).add_modifier(Modifier::BOLD)));
+        if self.modified {
+            left.push(Span::styled(" ●", Style::new().fg(second)));
+        }
 
-        let [left_area, right_area] = Layout::horizontal([
-            Constraint::Min(1),
-            Constraint::Length(right_w),
-        ])
-        .areas(area);
-        f.render_widget(Paragraph::new(left), left_area);
-        f.render_widget(
-            Paragraph::new(right).alignment(Alignment::Right),
-            right_area,
-        );
+        let [left_area, right_area] =
+            Layout::horizontal([Constraint::Min(1), Constraint::Length(right_w)]).areas(area);
+        f.render_widget(Paragraph::new(Line::from(left)), left_area);
+        f.render_widget(Paragraph::new(right).alignment(Alignment::Right), right_area);
     }
 
     // ── finder overlay ───────────────────────────────────────────
@@ -921,7 +988,7 @@ impl Editor {
 
         let mut lines: Vec<Line> = Vec::new();
 
-        let total_h = figlet.len() + 3 + (keybinds.len() + 1) / 2;
+        let total_h = figlet.len() + 3 + keybinds.len();
         let pad_top = (area.height as usize).saturating_sub(total_h) / 2;
         for _ in 0..pad_top {
             lines.push(Line::from(""));
@@ -946,21 +1013,36 @@ impl Editor {
 
         lines.push(Line::from(""));
 
+        // Keys as little keycaps in the accent; every row padded to the same
+        // width, so centring them keeps both columns lined up.
+        let accent = theme.keyword.fg.unwrap_or(theme.fg);
+        let cap = Style::new()
+            .fg(accent)
+            .bg(blend_colors(theme.bg, accent, 0.0, 0.16))
+            .add_modifier(Modifier::BOLD);
+        let second_w = keybinds
+            .chunks(2)
+            .filter_map(|c| c.get(1))
+            .map(|(_, d)| d.len())
+            .max()
+            .unwrap_or(0);
+        let col = |key: &str, desc: &str, w: usize| -> Vec<Span<'static>> {
+            vec![
+                Span::styled(format!(" {key:^key_w$} "), cap),
+                Span::raw("  "),
+                Span::styled(format!("{desc:<w$}"), Style::new().fg(theme.fg)),
+            ]
+        };
+        let first_desc = first_w - key_w - 2;
         for chunk in keybinds.chunks(2) {
-            let mut spans = Vec::new();
-            for (i, (key, desc)) in chunk.iter().enumerate() {
-                if i > 0 {
-                    spans.push(Span::raw(" ".repeat(3)));
-                }
-                spans.push(Span::styled(*key, theme.builtin));
-                spans.push(Span::raw(" ".repeat(key_w + 2 - key.len())));
-                spans.push(Span::styled(*desc, Style::new().fg(theme.fg)));
-                if i == 0 && chunk.len() > 1 {
-                    // Pad the first column so the second lines up.
-                    spans.push(Span::raw(" ".repeat(first_w - (key_w + 2 + desc.len()))));
-                }
+            let mut spans = col(chunk[0].0, chunk[0].1, first_desc);
+            spans.push(Span::raw("    "));
+            match chunk.get(1) {
+                Some((k, d)) => spans.extend(col(k, d, second_w)),
+                None => spans.push(Span::raw(" ".repeat(key_w + 4 + second_w))),
             }
             lines.push(Line::from(spans));
+            lines.push(Line::from(""));
         }
 
         let paragraph = Paragraph::new(Text::from(lines))
@@ -1089,11 +1171,25 @@ impl Editor {
     // ── file tree panel ─────────────────────────────────────────
 
     pub(super) fn render_filetree(&mut self, f: &mut Frame, area: Rect, theme: &Theme) {
-        let block = Block::default()
-            .borders(Borders::RIGHT)
-            .title(" Files ")
-            .title_style(Style::new().fg(theme.comment.fg.unwrap_or(theme.fg)))
-            .border_style(Style::new().fg(theme.border));
+        // A panel beside the editor's, lit while it has the keyboard.
+        let block = if self.frame {
+            let root = std::env::current_dir()
+                .ok()
+                .and_then(|d| d.file_name().map(|n| n.to_string_lossy().into_owned()))
+                .unwrap_or_else(|| "files".into());
+            overlay_block(&root, self._frame, self.animations, theme)
+                .title_alignment(Alignment::Left)
+                .title_bottom(Line::from(Span::styled(
+                    format!(" {} ", self.filetree.entries.len()),
+                    Style::new().fg(theme.comment.fg.unwrap_or(theme.fg)),
+                )).right_aligned())
+        } else {
+            Block::default()
+                .borders(Borders::RIGHT)
+                .title(" Files ")
+                .title_style(Style::new().fg(theme.comment.fg.unwrap_or(theme.fg)))
+                .border_style(Style::new().fg(theme.border))
+        };
         let inner = block.inner(area);
         f.render_widget(block, area);
 
@@ -1160,4 +1256,12 @@ impl Editor {
             inner,
         );
     }
+}
+
+/// The ✦ in the panel's title: it twinkles slowly while animations are on.
+fn frame_mark(frame: u64, animated: bool) -> &'static str {
+    if !animated {
+        return "✦";
+    }
+    ["✦", "✦", "✦", "✧", "⋆", "✧"][((frame / 14) % 6) as usize]
 }

@@ -124,6 +124,17 @@ all in the alternate screen.
 
 ### Looks
 
+- **A panel for the editor** — the text sits in a rounded frame in the
+  theme's colours, titled with the file (a dot when unsaved) and its
+  language and length; the folder and your position (`22:10 · 41%`) run
+  along the bottom, and a scrollbar sits on its right edge.  The top bar
+  shows the buffers as pills, the status bar a rounded mode pill, and
+  every popup and the file tree share the same frame.  `:frame` (or
+  `frame = false`) gives the whole width back to the text
+- **Cursor line** — the cursor's line is softly tinted and its number
+  lit, even on a transparent background (`:cursorline`, `cursorline`)
+- **Scroll context** — `scrolloff = 3` keeps lines in view above and
+  below the cursor
 - **69 themes** — 56 dark (default, mono, monokai, nord, gruvbox, bi,
   blue-lagoon, catppuccin, tokyonight, amber, dracula, onedark,
   everforest, rosepine, oxocarbon, ayu, kanagawa, palenight, darkplus,
@@ -347,6 +358,8 @@ Long input scrolls under the fixed prompt prefix.
 | `:<line>` | jump to line |
 | `:theme <name>` | switch theme by name (`kshell` follows the desktop) |
 | `:flair` | flagship-theme animations on / off |
+| `:frame` | the editor's titled panel on / off |
+| `:cursorline` (`:cul`) | tint the cursor's line on / off |
 | `:s/old/new/[gi]`, `:%s/…`, `:a,bs/…` | substitute (regex) |
 | `:sys` | system dashboard |
 | `:shell` | pop-up terminal (`$SHELL`) |

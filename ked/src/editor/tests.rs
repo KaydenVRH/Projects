@@ -500,8 +500,7 @@ fn theme_selector_draws_the_filtered_rows() {
         .iter()
         .map(|c| c.symbol())
         .collect();
-    // overlay_block upper-cases the title
-    assert!(unfiltered.contains("THEME SELECTOR"), "{unfiltered}");
+    assert!(unfiltered.contains("theme selector"), "{unfiltered}");
     assert!(unfiltered.contains("type to filter themes"));
 
     for ch in "vice".chars() {
@@ -733,8 +732,10 @@ fn flair_plays_every_beat_without_touching_the_text() {
     use ratatui::Terminal;
 
     let source = "fn main() {\n    let stars = vec![\"sirius\", \"vega\"];\n    for s in &stars {\n        println!(\"{s}\");\n    }\n}";
+    for framed in [false, true] {
     for theme in ["stark", "arcane", "arcane-moonsteel", "neon", "eclipse", "abyss", "forge", "frost", "phosphor", "phosphor-ultraviolet", "sakura", "tempest", "obsidian"] {
         let mut ed = vim(source);
+        ed.frame = framed;
         ed.theme = ThemeKind::from_str(theme).unwrap();
         ed.animations = true;
         ed.flair.enabled = true;
@@ -753,15 +754,75 @@ fn flair_plays_every_beat_without_touching_the_text() {
         for _ in 0..30 {
             let screen = frame(&mut ed);
             for (row, line) in ed.lines.iter().enumerate() {
-                let shown = &screen[1 + row];
+                // Framed: one more row (the panel's top) and the text
+                // after the border, the number and a space.
+                let shown = &screen[if framed { 2 } else { 1 } + row];
+                let text: String = if framed {
+                    shown.chars().skip(1 + ed.gutter_width() + 1).collect()
+                } else {
+                    let start = shown.find('│').unwrap() + '│'.len_utf8();
+                    shown[start..].to_string()
+                };
                 // The text right after the gutter is exactly the line.
-                let start = shown.find('│').unwrap() + '│'.len_utf8();
                 assert!(
-                    shown[start..].starts_with(line.as_str()),
-                    "{theme}: line {row} drawn as {shown:?}"
+                    text.starts_with(line.as_str()),
+                    "{theme} (framed: {framed}): line {row} drawn as {shown:?}"
                 );
             }
             std::thread::sleep(Duration::from_millis(5));
         }
     }
+    }
+}
+
+#[test]
+fn scrolloff_keeps_context_and_uses_the_drawn_view() {
+    let cfg = crate::config::Config::default();
+    let mut ed = Editor::new(None, &cfg).unwrap();
+    ed.lines = (0..100).map(|i| format!("line {i}")).collect();
+    // The last frame drew 20 rows of text (inside the panel).
+    ed.view_rows = 20;
+    ed.view_cols = 60;
+    ed.cy = 50;
+    ed.clamp_scroll();
+    // Three lines stay visible below the cursor.
+    assert_eq!(ed.top + 20, ed.cy + 3 + 1);
+    // Moving up near the top edge scrolls with three lines above.
+    ed.cy = ed.top + 1;
+    ed.clamp_scroll();
+    assert_eq!(ed.top, ed.cy - 3);
+    // At the very top there's nothing to keep: no underflow.
+    ed.cy = 0;
+    ed.clamp_scroll();
+    assert_eq!(ed.top, 0);
+}
+
+#[test]
+fn frame_command_toggles_the_panel() {
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
+
+    let cfg = crate::config::Config::default();
+    let mut ed = Editor::new(None, &cfg).unwrap();
+    ed.filename = Some("src/demo.rs".to_string());
+    ed.lines = (0..40).map(|i| format!("let x{i} = {i};")).collect();
+    let mut term = Terminal::new(TestBackend::new(80, 24)).unwrap();
+    term.draw(|f| ed.render(f)).unwrap();
+    let screen: String = term.backend().buffer().content().iter().map(|c| c.symbol()).collect();
+    assert!(ed.frame);
+    assert!(screen.contains("╭"), "framed by default");
+    assert!(screen.contains("demo.rs"));
+    // Two bars, two frame rows: 20 rows of text.
+    assert_eq!(ed.view_rows, 20);
+
+    let _ = ed.handle_key(KeyEvent::new(KeyCode::Char(':'), KeyModifiers::NONE));
+    for ch in "frame".chars() {
+        let _ = ed.handle_key(KeyEvent::new(KeyCode::Char(ch), KeyModifiers::NONE));
+    }
+    let _ = ed.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+    assert!(!ed.frame);
+    term.draw(|f| ed.render(f)).unwrap();
+    let screen: String = term.backend().buffer().content().iter().map(|c| c.symbol()).collect();
+    assert!(!screen.contains("╭"));
+    assert_eq!(ed.view_rows, 22);
 }

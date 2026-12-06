@@ -19,14 +19,30 @@ pub(super) fn modal_rect(area: Rect, w_pct: f32, h_pct: f32) -> Rect {
 }
 
 
-/// The one uniform overlay frame: bordered, with a scrolling title.
+/// The one uniform overlay frame, matching the editor's panel: rounded,
+/// edged with the theme's accent, and titled `✦ name ✦` (the stars twinkle
+/// slowly while animations are on).
 pub(super) fn overlay_block<'a>(title: &str, frame: u64, animated: bool, theme: &Theme) -> Block<'a> {
+    let accent = theme.keyword.fg.unwrap_or(theme.fg);
+    let second = theme.function.fg.or(theme.string.fg).unwrap_or(accent);
+    let marks = ["✦", "✦", "✧", "⋆", "✧", "✦"];
+    let (a, b) = if animated {
+        (marks[((frame / 14) % 6) as usize], marks[((frame / 14 + 3) % 6) as usize])
+    } else {
+        ("✦", "✦")
+    };
     Block::default()
         .borders(Borders::ALL)
-        .title(scrolled_title(title, frame, animated))
+        .border_type(BorderType::Rounded)
+        .title(Line::from(vec![
+            Span::styled(format!(" {a} "), Style::new().fg(accent)),
+            Span::styled(title.to_lowercase(), Style::new().fg(theme.fg).add_modifier(Modifier::BOLD)),
+            Span::styled(format!(" {b} "), Style::new().fg(second)),
+        ]))
         .title_alignment(Alignment::Center)
-        .title_style(Style::new().fg(theme.fg).bg(theme.status_bg))
-        .border_style(Style::new().fg(theme.border))
+        .border_style(Style::new().fg(blend_colors(theme.border, accent, 0.0, 0.6)))
+        .style(Style::new().bg(theme.bg))
+        .padding(ratatui::widgets::Padding::horizontal(1))
 }
 
 /// The accent "selected row" style used by every list in the editor —
@@ -41,29 +57,6 @@ pub(super) fn selected_style(theme: &Theme) -> Style {
 }
 
 
-/// Scrolling title bar text: pads with `═` and scrolls left based on
-/// the frame counter.  When `animated` is false, returns a static
-/// centered title.
-pub(super) fn scrolled_title(label: &str, frame: u64, animated: bool) -> String {
-    let label = &label.to_uppercase();
-    if !animated {
-        return format!("═══ {label} ═══");
-    }
-    let pad = 6usize;
-    let scrolled = format!("{}═══ {} ═══{}",
-        "═".repeat(pad), label, "═".repeat(pad));
-    let chars: Vec<char> = scrolled.chars().collect();
-    let visible = 24usize.min(chars.len());
-    let offset = (frame as usize / 5) % chars.len();
-    if offset + visible <= chars.len() {
-        chars[offset..offset + visible].iter().collect()
-    } else {
-        let mut s: String = chars[offset..].iter().collect();
-        let remain = visible - (chars.len() - offset);
-        s.push_str(&chars[..remain].iter().collect::<String>());
-        s
-    }
-}
 
 /// Blend two ratatui Colors by interpolating their RGB values.
 /// `factor` controls how much of `b` is mixed in: 0.0 = pure `a`, 1.0 = pure `b`.
