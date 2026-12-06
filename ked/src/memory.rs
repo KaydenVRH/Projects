@@ -19,6 +19,7 @@
 //! whenever a reminder is delivered, so the editor and the background
 //! agent never notify twice for the same occurrence.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -200,6 +201,8 @@ pub struct Memory {
     pub ease: f64,
     pub body: String,
     pub path: PathBuf,
+    /// Frontmatter keys ked doesn't know (written by recall), kept as-is.
+    pub extra: BTreeMap<String, toml::Value>,
 }
 
 impl Memory {
@@ -260,6 +263,10 @@ struct Frontmatter {
     interval: f64,
     #[serde(default = "default_ease")]
     ease: f64,
+    /// Keys ked doesn't use (recall's `source`, `done_at`, a Reminders id, …),
+    /// carried through untouched so saving here never strips them.
+    #[serde(flatten)]
+    extra: BTreeMap<String, toml::Value>,
 }
 
 fn is_false(b: &bool) -> bool {
@@ -305,6 +312,7 @@ pub fn load_file(path: &Path) -> Option<Memory> {
         ease: if fm.ease == 0.0 { 2.5 } else { fm.ease },
         body: body.trim().to_string(),
         path: path.to_path_buf(),
+        extra: fm.extra,
     })
 }
 
@@ -333,6 +341,7 @@ pub fn save_file(m: &Memory) -> io::Result<()> {
         review: m.review.map(fmt_dt),
         interval: m.interval,
         ease: m.ease,
+        extra: m.extra.clone(),
     };
     let meta = toml::to_string(&fm).unwrap_or_default();
     let content = format!("+++\n{meta}+++\n\n{}\n", m.body.trim_end());
@@ -654,6 +663,7 @@ impl MemoryStore {
             ease: 2.5,
             body: draft.body,
             path: path.clone(),
+            extra: Default::default(),
         };
         save_file(&m).map_err(|e| e.to_string())?;
         self.entries.insert(0, m);
@@ -685,6 +695,7 @@ impl MemoryStore {
             ease: 2.5,
             body: format!("# {date}\n\n"),
             path: path.clone(),
+            extra: Default::default(),
         };
         save_file(&m).map_err(|e| e.to_string())?;
         self.entries.insert(0, m);
@@ -1124,6 +1135,24 @@ mod tests {
     }
 
     #[test]
+    fn keeps_keys_it_does_not_know() {
+        let tmp = std::env::temp_dir().join(format!("ked-mem-extra-{}.md", std::process::id()));
+        fs::write(
+            &tmp,
+            "+++\ncreated = \"2026-12-06T10:00\"\nsource = \"watch\"\nreminder_id = \"X1\"\n+++\n\nbuy milk\n",
+        )
+        .unwrap();
+        let mut m = load_file(&tmp).unwrap();
+        m.done = true;
+        save_file(&m).unwrap();
+        let back = fs::read_to_string(&tmp).unwrap();
+        let _ = fs::remove_file(&tmp);
+        assert!(back.contains("source = \"watch\""), "{back}");
+        assert!(back.contains("reminder_id = \"X1\""), "{back}");
+        assert!(back.contains("done = true"), "{back}");
+    }
+
+    #[test]
     fn frontmatter_round_trips() {
         let tmp = std::env::temp_dir().join(format!("ked-mem-test-{}.md", std::process::id()));
         let m = Memory {
@@ -1138,6 +1167,7 @@ mod tests {
             review: None,
             interval: 0.0,
             ease: 2.5,
+            extra: Default::default(),
             body: "Call the dentist".into(),
             path: tmp.clone(),
         };
