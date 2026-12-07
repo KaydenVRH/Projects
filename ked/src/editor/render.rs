@@ -415,7 +415,7 @@ impl Editor {
         } // end else (normal content)
 
         // ── 2. buffer bar ──────────────────────────────────────────
-        self.render_buffer_bar(f, bufbar_area, &theme);
+        self.render_buffer_bar(f, bufbar_area, &theme, framed);
 
         // ── 3. status bar ────────────────────────────────────────
         self.render_status(f, status_area, width, &theme);
@@ -620,8 +620,9 @@ impl Editor {
 
     /// The top bar: a `✦ ked` mark, the open buffers as pills (the current
     /// one filled with the accent, a dot on unsaved ones), and on the right
-    /// (with `bar_stats`) the language, git, what's playing and the clock.
-    pub(super) fn render_buffer_bar(&self, f: &mut Frame, area: Rect, theme: &Theme) {
+    /// (with `bar_stats`) the language (unless the frame's title already
+    /// shows it), git, what's playing and the clock.
+    pub(super) fn render_buffer_bar(&self, f: &mut Frame, area: Rect, theme: &Theme, framed: bool) {
         let accent = theme.keyword.fg.unwrap_or(theme.status_fg);
         let second = theme.function.fg.or(theme.string.fg).unwrap_or(accent);
         let dim = theme.comment.fg.unwrap_or(theme.fg);
@@ -629,21 +630,24 @@ impl Editor {
         let sep = || Span::styled("  ·  ", Style::new().fg(blend_colors(dim, bar_bg, 0.0, 0.35)));
 
         // ── right: context ──
-        let lang = highlight::detect_lang(self.filename.as_deref(), self.lines.first().map(|s| s.as_str())).name();
-        let mut right: Vec<Span> = vec![Span::styled(lang.to_string(), Style::new().fg(second))];
+        // Each part is a group of spans; groups are joined by dots.
+        let mut parts: Vec<Vec<Span>> = Vec::new();
+        if !framed {
+            let lang = highlight::detect_lang(self.filename.as_deref(), self.lines.first().map(|s| s.as_str())).name();
+            parts.push(vec![Span::styled(lang.to_string(), Style::new().fg(second))]);
+        }
         if self.buffers.len() > 1 {
-            right.push(sep());
-            right.push(Span::styled(format!("{}/{}", self.current + 1, self.buffers.len()), Style::new().fg(dim)));
+            parts.push(vec![Span::styled(format!("{}/{}", self.current + 1, self.buffers.len()), Style::new().fg(dim))]);
         }
         if let Some(branch) = &self.git.branch {
-            right.push(sep());
-            right.push(Span::styled(format!(" {branch}"), Style::new().fg(theme.fg)));
+            let mut g = vec![Span::styled(format!(" {branch}"), Style::new().fg(theme.fg))];
             if self.git.added > 0 {
-                right.push(Span::styled(format!(" +{}", self.git.added), Style::new().fg(GIT_ADDED)));
+                g.push(Span::styled(format!(" +{}", self.git.added), Style::new().fg(GIT_ADDED)));
             }
             if self.git.changed > 0 {
-                right.push(Span::styled(format!(" ~{}", self.git.changed), Style::new().fg(GIT_CHANGED)));
+                g.push(Span::styled(format!(" ~{}", self.git.changed), Style::new().fg(GIT_CHANGED)));
             }
+            parts.push(g);
         }
         let music = now_playing_text(
             self.music_player.playing,
@@ -652,11 +656,16 @@ impl Editor {
             MUSIC_MAX,
         );
         if !music.is_empty() {
-            right.push(sep());
-            right.push(Span::styled(music.trim().to_string(), Style::new().fg(second)));
+            parts.push(vec![Span::styled(music.trim().to_string(), Style::new().fg(second))]);
         }
-        right.push(sep());
-        right.push(Span::styled(chrono::Local::now().format("%H:%M").to_string(), Style::new().fg(theme.fg)));
+        parts.push(vec![Span::styled(chrono::Local::now().format("%H:%M").to_string(), Style::new().fg(theme.fg))]);
+        let mut right: Vec<Span> = Vec::new();
+        for (i, part) in parts.into_iter().enumerate() {
+            if i > 0 {
+                right.push(sep());
+            }
+            right.extend(part);
+        }
         right.push(Span::raw(" "));
         let right = Line::from(right);
         let info_w = if self.bar_stats {
