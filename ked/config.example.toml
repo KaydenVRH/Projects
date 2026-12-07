@@ -14,20 +14,26 @@
 # everforest, rosepine, oxocarbon, ayu, kanagawa, palenight,
 # darkplus, moonlight, osaka-jade, last-horizon, synthwave, latte, gruvbox-light, one-light,
 # github-light, tokyonight-day, rosepine-dawn, everforest-light,
-# stark, arcane, neon, eclipse, abyss, forge, frost, phosphor,
-# sakura, tempest, obsidian — or "kshell" to wear
+# stark, arcane (and arcane-bloodmoon, arcane-verdant,
+# arcane-moonsteel), neon, eclipse, abyss, forge, frost, phosphor
+# (and phosphor-ultraviolet), sakura, tempest, obsidian — or
+# "kshell" to wear
 # whatever theme the kshell desktop has on
 theme          = "oxocarbon"
 transparent    = false      # let the terminal background show through
 animations     = true       # tab shimmer, rainbow dashes, splash
 flair          = true       # flagship themes come alive (:flair toggles)
 bar_stats      = true       # language/buffers/clock context bar
+frame          = true       # the editor in a titled panel (:frame toggles)
+cursorline     = true       # tint the cursor's line
+scrolloff      = 3          # lines kept in view around the cursor
 status_bar_top = false      # status bar above the buffer bar
 fx_mode        = 0          # 0 off, 1 gentle, 2 breathing, 3 warm
 opacity        = 1.0        # UI chrome opacity, 0.0–1.0
 alt_scroll     = 5          # cells per Alt/Cmd+arrow jump
 
 # ── buffers & tools ─────────────────────────────────────
+lsp            = true       # completion from gopls / rust-analyzer / … (:lsp)
 filetree_width = 30         # file-tree panel width in columns
 music_dir      = "~/Music"  # where Ctrl+M scans for .mp3 files
 inline_images  = true       # render ![alt](path) in .md buffers

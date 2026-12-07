@@ -196,6 +196,18 @@ impl Editor {
                 self.view_cols = 0;
                 self.flash = Some(format!("frame {}", if self.frame { "on" } else { "off" }));
             }
+            // :lsp — language server status; :lsp on|off
+            "lsp" => {
+                match parts.get(1).copied() {
+                    Some("on") => self.lsp.enabled = true,
+                    Some("off") => {
+                        self.lsp.enabled = false;
+                        self.lsp.menu = None;
+                    }
+                    _ => {}
+                }
+                self.flash = Some(self.lsp_status());
+            }
             // :cursorline — tint the cursor's line on/off
             "cursorline" | "cul" => {
                 self.cursorline = !self.cursorline;

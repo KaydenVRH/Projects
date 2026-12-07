@@ -76,6 +76,7 @@ mod sysstats;
 mod vim;
 mod git;
 mod flair;
+mod complete;
 #[cfg(test)]
 mod tests;
 
@@ -312,6 +313,9 @@ pub struct Editor {
 
     // ── flair: the flagship themes' animations ──
     flair: flair::Flair,
+
+    // ── language servers: completion while typing ──
+    lsp: complete::LspState,
     /// Bumped whenever the clipboard is set, so flair can tell a yank.
     clip_gen: u64,
 
@@ -515,6 +519,7 @@ impl Editor {
             vim: vim::Vim::default(),
             git: git::GitMarks::default(),
             flair: flair::Flair::new(cfg.flair),
+            lsp: complete::LspState::new(cfg.lsp),
             clip_gen: 0,
             filename,
             last_mtime,
@@ -639,6 +644,7 @@ impl Editor {
     pub fn handle_key(&mut self, key: KeyEvent) -> bool {
         let before = self.flair_before();
         let go_on = self.dispatch_key(key);
+        self.lsp_after_key(&key);
         self.flair_after(before, &key);
         go_on
     }
@@ -653,6 +659,12 @@ impl Editor {
 
         // Clear any flash message on the next keypress.
         self.flash = None;
+
+        // The completion menu gets first say over its keys (Tab, Enter,
+        // Ctrl-n/p, …) before any binding or mode sees them.
+        if let Some(go_on) = self.completion_key(&key) {
+            return go_on;
+        }
 
         // Apply user keybinding overrides.  Typed text (plain characters
         // in insert mode or an overlay) is left alone so a global binding
@@ -982,6 +994,7 @@ impl Editor {
         }
         self.auto_reload();
         self.update_git();
+        self.lsp_tick();
         // Following kshell: pick up a theme switch on the desktop.
         if self.follow_kshell.is_some_and(|t| t.elapsed() >= Duration::from_secs(2)) {
             self.follow_kshell = Some(Instant::now());
@@ -1439,6 +1452,7 @@ impl Editor {
     /// it pastes after the cursor like `p`.  Ignored while an overlay
     /// is open.
     pub fn paste_from_terminal(&mut self, raw: &str) {
+        self.lsp.menu = None;
         // In the shell overlay, pastes belong to the shell.
         if self.state == State::Shell {
             if let Some(s) = self.shell.as_ref() {

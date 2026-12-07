@@ -266,6 +266,9 @@ impl Editor {
                 self.modified = true;
             }
 
+            KeyCode::Home => self.cx = 0,
+            KeyCode::End => self.cx = self.lines[self.cy].len(),
+
             // Arrow keys: move cursor (don't exit insert mode).
             KeyCode::Left => {
                 if self.cx > 0 { self.cx = self.left_cx(); }

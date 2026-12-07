@@ -58,6 +58,11 @@ pub struct Config {
     #[serde(default = "default_true")]
     pub cursorline: bool,
 
+    /// Language-server completion while typing (gopls for Go, …).
+    /// `:lsp` shows the status, `:lsp on|off` toggles.
+    #[serde(default = "default_true")]
+    pub lsp: bool,
+
     /// Lines kept visible above and below the cursor when scrolling.
     #[serde(default = "default_scrolloff")]
     pub scrolloff: usize,
@@ -232,6 +237,7 @@ pub fn example() -> String {
     );
     s.push_str(
         "# ── buffers & tools ─────────────────────────────────────\n\
+         lsp            = true       # completion from gopls / rust-analyzer / … (:lsp)\n\
          filetree_width = 30         # file-tree panel width in columns\n\
          music_dir      = \"~/Music\"  # where Ctrl+M scans for .mp3 files\n\
          inline_images  = true       # render ![alt](path) in .md buffers\n\n",
@@ -294,6 +300,7 @@ mod tests {
             "opacity",
             "alt_scroll",
             "inline_images",
+            "lsp",
             "memories",
             "keys",
             "week_start",

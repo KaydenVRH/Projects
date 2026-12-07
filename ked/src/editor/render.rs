@@ -491,6 +491,8 @@ impl Editor {
             State::Planner => self.render_planner(f, area, &theme),
             _ => {}
         }
+        // The completion menu, under the cursor.
+        self.render_completion(f, area, &theme);
 
         // Cursor shape per mode (applied in main.rs after draw)
         let prompt_active =

@@ -26,6 +26,7 @@ mod finder;
 mod graphics;
 mod highlight;
 mod keymap;
+mod lsp;
 mod memory;
 mod music;
 mod shell;

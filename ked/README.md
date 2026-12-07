@@ -52,6 +52,12 @@ all in the alternate screen.
 - **Smart insert** — Enter preserves indentation, Tab indents,
   `Ctrl+A` pastes the internal clipboard, `Ctrl+C` steps back to
   normal mode
+- **Completion (LSP)** — neovim‑style suggestions while you type, from
+  the file's language server: gopls for Go (also rust‑analyzer, pyright,
+  clangd and typescript‑language‑server when installed).  The menu shows
+  each item's signature, with its docs alongside; accepting a function
+  puts the cursor inside its `()`, and a package you haven't imported yet
+  gets its `import` added for you.  `:lsp` shows the server's status
 - **UTF‑8 clean** — cursor math is terminal‑cell aware, so wide
   characters, emoji, tabs, and combining marks never push the cursor
   out of sync
@@ -323,7 +329,13 @@ Long input scrolls under the fixed prompt prefix.
 | `Enter` | new line, indentation preserved |
 | `Tab` | insert 4 spaces |
 | `Ctrl+A` | paste the yanked/deleted text |
-| arrows | move without leaving insert mode |
+| arrows, `Home`/`End` | move without leaving insert mode |
+| `Ctrl+Space` | ask the language server for completions |
+
+With the completion menu open: `Ctrl+N`/`Ctrl+P` or `↓`/`↑` move,
+`Tab`, `Enter` or `Ctrl+Y` accept, `Ctrl+E` closes it, `Esc` closes it
+and leaves insert mode.  (`Enter` on an item you've already typed in full
+is just a newline.)
 
 ### Visual mode
 
@@ -360,6 +372,7 @@ Long input scrolls under the fixed prompt prefix.
 | `:flair` | flagship-theme animations on / off |
 | `:frame` | the editor's titled panel on / off |
 | `:cursorline` (`:cul`) | tint the cursor's line on / off |
+| `:lsp`, `:lsp on`/`off` | language-server status, completion on / off |
 | `:s/old/new/[gi]`, `:%s/…`, `:a,bs/…` | substitute (regex) |
 | `:sys` | system dashboard |
 | `:shell` | pop-up terminal (`$SHELL`) |
@@ -642,12 +655,14 @@ src/
     cells.rs      terminal-cell widths, clipping, wrapping, line diffs
     prompt.rs     single-line prompt editing
     sysstats.rs   CPU / memory / battery collection
+    complete.rs   LSP completion: attach, menu keys, popup + docs
     tests.rs      editor tests
   highlight.rs  tree-sitter highlighting + language detection
   theme.rs      59 themes + HSL hue rotation for colour FX
   keymap.rs     configurable key bindings (layers, defaults, :keys)
   graphics.rs   inline images via the kitty graphics protocol
   config.rs     ~/.config/ked/config.toml loading
+  lsp.rs        language-server client (JSON-RPC over stdio, completion)
   finder.rs     fuzzy file finder (Ctrl+P)
   filetree.rs   file-tree panel with Nerd Font icons (Ctrl+F)
   music.rs      mpv-backed music player with auto-advance (Ctrl+M)
