@@ -130,13 +130,13 @@ all in the alternate screen.
 
 ### Looks
 
-- **A panel for the editor** — the text sits in a rounded frame in the
-  theme's colours, titled with the file (a dot when unsaved) and its
-  language and length; the folder and your position (`22:10 · 41%`) run
-  along the bottom, and a scrollbar sits on its right edge.  The top bar
-  shows the buffers as pills, the status bar a rounded mode pill, and
-  every popup and the file tree share the same frame.  `:frame` (or
-  `frame = false`) gives the whole width back to the text
+- **A panel for the editor** — `:frame` (or `frame = true`) puts the
+  text in a rounded frame in the theme's colours, titled with the file
+  (a dot when unsaved) and its length; the folder and your position
+  (`22:10 · 41%`) run along the bottom, and a scrollbar sits on its right
+  edge.  Off by default.  The top bar shows the buffers as pills, the
+  status bar a rounded mode pill and the file's language, and every popup
+  and the file tree share the same frame
 - **Cursor line** — the cursor's line is softly tinted and its number
   lit, even on a transparent background (`:cursorline`, `cursorline`)
 - **Scroll context** — `scrolloff = 3` keeps lines in view above and

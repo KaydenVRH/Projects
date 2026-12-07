@@ -809,8 +809,21 @@ fn frame_command_toggles_the_panel() {
     let mut term = Terminal::new(TestBackend::new(80, 24)).unwrap();
     term.draw(|f| ed.render(f)).unwrap();
     let screen: String = term.backend().buffer().content().iter().map(|c| c.symbol()).collect();
+    assert!(!ed.frame, "unframed by default");
+    assert!(!screen.contains("╭"));
+    // The language sits in the status bar.
+    assert!(screen.contains("Rust"));
+    assert_eq!(ed.view_rows, 22);
+
+    let _ = ed.handle_key(KeyEvent::new(KeyCode::Char(':'), KeyModifiers::NONE));
+    for ch in "frame".chars() {
+        let _ = ed.handle_key(KeyEvent::new(KeyCode::Char(ch), KeyModifiers::NONE));
+    }
+    let _ = ed.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
     assert!(ed.frame);
-    assert!(screen.contains("╭"), "framed by default");
+    term.draw(|f| ed.render(f)).unwrap();
+    let screen: String = term.backend().buffer().content().iter().map(|c| c.symbol()).collect();
+    assert!(screen.contains("╭"));
     assert!(screen.contains("demo.rs"));
     // Two bars, two frame rows: 20 rows of text.
     assert_eq!(ed.view_rows, 20);
@@ -821,8 +834,4 @@ fn frame_command_toggles_the_panel() {
     }
     let _ = ed.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
     assert!(!ed.frame);
-    term.draw(|f| ed.render(f)).unwrap();
-    let screen: String = term.backend().buffer().content().iter().map(|c| c.symbol()).collect();
-    assert!(!screen.contains("╭"));
-    assert_eq!(ed.view_rows, 22);
 }

@@ -415,7 +415,7 @@ impl Editor {
         } // end else (normal content)
 
         // ── 2. buffer bar ──────────────────────────────────────────
-        self.render_buffer_bar(f, bufbar_area, &theme, framed);
+        self.render_buffer_bar(f, bufbar_area, &theme);
 
         // ── 3. status bar ────────────────────────────────────────
         self.render_status(f, status_area, width, &theme);
@@ -538,7 +538,6 @@ impl Editor {
             Some((d, n)) => (d.to_string(), n.to_string()),
             None => (String::new(), if path.is_empty() { "[No Name]".to_string() } else { path.to_string() }),
         };
-        let lang = highlight::detect_lang(self.filename.as_deref(), self.lines.first().map(|s| s.as_str())).name();
         let total = self.lines.len().max(1);
 
         let mut title = vec![
@@ -550,8 +549,7 @@ impl Editor {
         }
         title.push(Span::raw(" "));
         let info = Line::from(vec![
-            Span::styled(format!(" {lang}"), Style::new().fg(second)),
-            Span::styled(format!(" · {total} lines "), Style::new().fg(dim)),
+            Span::styled(format!(" {total} lines "), Style::new().fg(dim)),
         ])
         .right_aligned();
 
@@ -620,9 +618,8 @@ impl Editor {
 
     /// The top bar: a `✦ ked` mark, the open buffers as pills (the current
     /// one filled with the accent, a dot on unsaved ones), and on the right
-    /// (with `bar_stats`) the language (unless the frame's title already
-    /// shows it), git, what's playing and the clock.
-    pub(super) fn render_buffer_bar(&self, f: &mut Frame, area: Rect, theme: &Theme, framed: bool) {
+    /// (with `bar_stats`) git, what's playing and the clock.
+    pub(super) fn render_buffer_bar(&self, f: &mut Frame, area: Rect, theme: &Theme) {
         let accent = theme.keyword.fg.unwrap_or(theme.status_fg);
         let second = theme.function.fg.or(theme.string.fg).unwrap_or(accent);
         let dim = theme.comment.fg.unwrap_or(theme.fg);
@@ -632,10 +629,6 @@ impl Editor {
         // ── right: context ──
         // Each part is a group of spans; groups are joined by dots.
         let mut parts: Vec<Vec<Span>> = Vec::new();
-        if !framed {
-            let lang = highlight::detect_lang(self.filename.as_deref(), self.lines.first().map(|s| s.as_str())).name();
-            parts.push(vec![Span::styled(lang.to_string(), Style::new().fg(second))]);
-        }
         if self.buffers.len() > 1 {
             parts.push(vec![Span::styled(format!("{}/{}", self.current + 1, self.buffers.len()), Style::new().fg(dim))]);
         }
@@ -787,12 +780,15 @@ impl Editor {
             return;
         }
 
-        // ── right: reminders, theme, position ──
+        // ── right: language, reminders, theme, position ──
         let now = memory::now();
         let due = self.memory.due_count(now);
         let next = self.memory.next_due(now);
         let mut right_spans = Vec::new();
         let sep = || Span::styled("  ·  ", Style::new().fg(blend_colors(theme.comment.fg.unwrap_or(theme.fg), theme.bg, 0.0, 0.35)));
+        let lang = highlight::detect_lang(self.filename.as_deref(), self.lines.first().map(|s| s.as_str())).name();
+        right_spans.push(Span::styled(lang.to_string(), Style::new().fg(second)));
+        right_spans.push(sep());
         let reminder = match (due, next) {
             (d, Some(n)) if d > 0 => format!("⏰ {d} due · next {}", n.format("%H:%M")),
             (d, None) if d > 0 => format!("⏰ {d} due"),

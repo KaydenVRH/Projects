@@ -50,8 +50,9 @@ pub struct Config {
     pub bar_stats: bool,
 
     /// Draw the editor in a rounded, themed panel titled with the file
-    /// (with a scrollbar on its edge).  `:frame` toggles it.
-    #[serde(default = "default_true")]
+    /// (with a scrollbar on its edge).  `:frame` toggles it.  Off by
+    /// default.
+    #[serde(default)]
     pub frame: bool,
 
     /// Tint the line the cursor is on, and light its number.
@@ -227,7 +228,7 @@ pub fn example() -> String {
          animations     = true       # tab shimmer, rainbow dashes, splash\n\
          flair          = true       # flagship themes come alive (:flair toggles)\n\
          bar_stats      = true       # language/buffers/clock context bar\n\
-         frame          = true       # the editor in a titled panel (:frame toggles)\n\
+         frame          = false      # the editor in a titled panel (:frame toggles)\n\
          cursorline     = true       # tint the cursor's line\n\
          scrolloff      = 3          # lines kept in view around the cursor\n\
          status_bar_top = false      # status bar above the buffer bar\n\
