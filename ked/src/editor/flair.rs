@@ -47,7 +47,7 @@ impl Flavor {
             ThemeKind::Stark => Some(Flavor::Stark),
             ThemeKind::Arcane | ThemeKind::ArcaneBloodmoon | ThemeKind::ArcaneVerdant
             | ThemeKind::ArcaneMoonsteel => Some(Flavor::Arcane),
-            ThemeKind::Neon => Some(Flavor::Neon),
+            ThemeKind::Neon | ThemeKind::NeonViolet => Some(Flavor::Neon),
             ThemeKind::Eclipse => Some(Flavor::Eclipse),
             ThemeKind::Abyss => Some(Flavor::Abyss),
             ThemeKind::Forge => Some(Flavor::Forge),

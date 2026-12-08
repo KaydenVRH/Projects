@@ -105,6 +105,7 @@ pub enum ThemeKind {
     ArcaneVerdant,
     ArcaneMoonsteel,
     Neon,
+    NeonViolet,
     Eclipse,
     Abyss,
     Forge,
@@ -181,6 +182,7 @@ impl ThemeKind {
             ThemeKind::ArcaneVerdant => arcane_verdant(),
             ThemeKind::ArcaneMoonsteel => arcane_moonsteel(),
             ThemeKind::Neon => neon(),
+            ThemeKind::NeonViolet => neon_violet(),
             ThemeKind::Eclipse => eclipse(),
             ThemeKind::Abyss => abyss(),
             ThemeKind::Forge => forge(),
@@ -257,6 +259,7 @@ impl ThemeKind {
             ThemeKind::ArcaneVerdant => "arcane-verdant",
             ThemeKind::ArcaneMoonsteel => "arcane-moonsteel",
             ThemeKind::Neon => "neon",
+            ThemeKind::NeonViolet => "neon-violet",
             ThemeKind::Eclipse => "eclipse",
             ThemeKind::Abyss => "abyss",
             ThemeKind::Forge => "forge",
@@ -333,6 +336,7 @@ impl ThemeKind {
             ThemeKind::ArcaneVerdant,
             ThemeKind::ArcaneMoonsteel,
             ThemeKind::Neon,
+            ThemeKind::NeonViolet,
             ThemeKind::Eclipse,
             ThemeKind::Abyss,
             ThemeKind::Forge,
@@ -443,6 +447,7 @@ impl ThemeKind {
             "arcane-verdant" | "arcane_verdant" | "arcane verdant" | "verdant" => Some(ThemeKind::ArcaneVerdant),
             "arcane-moonsteel" | "arcane_moonsteel" | "arcane moonsteel" | "moonsteel" => Some(ThemeKind::ArcaneMoonsteel),
             "neon" | "cyberpunk" => Some(ThemeKind::Neon),
+            "neon-violet" | "neon_violet" | "neon violet" => Some(ThemeKind::NeonViolet),
             "eclipse" | "solar-slate" => Some(ThemeKind::Eclipse),
             "abyss" | "deep-sea" => Some(ThemeKind::Abyss),
             "forge" | "smithy" => Some(ThemeKind::Forge),
@@ -2104,7 +2109,7 @@ mod tests {
 
     #[test]
     fn every_theme_is_constructible_and_named() {
-        assert_eq!(ThemeKind::all().len(), 70);
+        assert_eq!(ThemeKind::all().len(), 71);
         for k in ThemeKind::all() {
             let _ = k.theme();
             assert_eq!(ThemeKind::from_str(k.name()), Some(*k), "{}", k.name());
@@ -2164,6 +2169,15 @@ mod tests {
             assert_eq!(kind.name(), name);
             assert_ne!(kind.theme().keyword, ThemeKind::Arcane.theme().keyword);
         }
+    }
+
+    #[test]
+    fn kshell_neon_violet_has_its_own_colours() {
+        let kind = ThemeKind::NeonViolet;
+        assert_eq!(ThemeKind::from_str("neon-violet"), Some(kind));
+        assert_eq!(ThemeKind::from_str("neon violet"), Some(kind));
+        assert_eq!(kind.name(), "neon-violet");
+        assert_eq!(kind.theme().border, Color::Rgb(0xa8, 0x3a, 0xff));
     }
 
     #[test]
@@ -2391,6 +2405,36 @@ fn neon() -> Theme {
         property:      fg(Color::Rgb(0xf5, 0xe6, 0xff)),
         operator:      fg(Color::Rgb(0xff, 0x6b, 0xb5)),
         punctuation:   fg(Color::Rgb(0x7a, 0x5c, 0x99)),
+    }
+}
+
+fn neon_violet() -> Theme {
+    // Neon Violet: the street's signs in electric violet and orchid on a
+    // violet-black night, the sunset's yellow kept. Same palette as the kitty,
+    // nvim and kshell Neon Violet themes.
+    Theme {
+        fg:            Color::Rgb(0xf1, 0xe4, 0xff),
+        bg:            Color::Rgb(0x0d, 0x03, 0x20),
+        selection_bg:  Color::Rgb(0x3d, 0x10, 0x70),
+        line_number:   Style::new().fg(Color::Rgb(0x80, 0x60, 0xa8)),
+        tilde:         Style::new().fg(Color::Rgb(0x2f, 0x14, 0x50)),
+        status_bg:     Color::Rgb(0x1a, 0x0a, 0x33),
+        status_fg:     Color::Rgb(0xf1, 0xe4, 0xff),
+        border:        Color::Rgb(0xa8, 0x3a, 0xff),
+        keyword:       fg_bold(Color::Rgb(0xa8, 0x3a, 0xff)),
+        builtin:       fg(Color::Rgb(0xf0, 0xb3, 0xff)),
+        rstype:        fg_bold(Color::Rgb(0xe4, 0x79, 0xff)),
+        function:      fg(Color::Rgb(0xf8, 0xf0, 0xff)),
+        lifetime:      fg_italic(Color::Rgb(0x80, 0x60, 0xa8)),
+        string:        fg(Color::Rgb(0xff, 0xd2, 0x3f)),
+        fstring_prefix:fg_bold(Color::Rgb(0xff, 0xe4, 0x8a)),
+        comment:       fg_italic(Color::Rgb(0x80, 0x60, 0xa8)),
+        number:        fg(Color::Rgb(0xff, 0x9e, 0x3d)),
+        constant:      fg_bold(Color::Rgb(0xff, 0xc2, 0x7a)),
+        decorator:     fg_italic(Color::Rgb(0xa3, 0x87, 0xcc)),
+        property:      fg(Color::Rgb(0xf1, 0xe4, 0xff)),
+        operator:      fg(Color::Rgb(0xc4, 0x7b, 0xff)),
+        punctuation:   fg(Color::Rgb(0x80, 0x60, 0xa8)),
     }
 }
 

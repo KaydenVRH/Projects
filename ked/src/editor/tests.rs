@@ -733,7 +733,7 @@ fn flair_plays_every_beat_without_touching_the_text() {
 
     let source = "fn main() {\n    let stars = vec![\"sirius\", \"vega\"];\n    for s in &stars {\n        println!(\"{s}\");\n    }\n}";
     for framed in [false, true] {
-    for theme in ["stark", "arcane", "arcane-moonsteel", "neon", "eclipse", "abyss", "forge", "frost", "phosphor", "phosphor-ultraviolet", "sakura", "tempest", "obsidian"] {
+    for theme in ["stark", "arcane", "arcane-moonsteel", "neon", "neon-violet", "eclipse", "abyss", "forge", "frost", "phosphor", "phosphor-ultraviolet", "sakura", "tempest", "obsidian"] {
         let mut ed = vim(source);
         ed.frame = framed;
         ed.theme = ThemeKind::from_str(theme).unwrap();
