@@ -220,7 +220,7 @@ pub fn example() -> String {
          # github-light, tokyonight-day, rosepine-dawn, everforest-light,\n\
          # stark, arcane (and arcane-bloodmoon, arcane-verdant,\n\
          # arcane-moonsteel), neon, eclipse, abyss, forge, frost, phosphor\n\
-         # (and phosphor-ultraviolet), sakura, tempest, obsidian — or\n\
+         # (and phosphor-ultraviolet), sakura, tempest, obsidian, dusk — or\n\
          # \"kshell\" to wear\n\
          # whatever theme the kshell desktop has on\n\
          theme          = \"oxocarbon\"\n\

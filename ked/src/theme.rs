@@ -114,6 +114,7 @@ pub enum ThemeKind {
     Sakura,
     Tempest,
     Obsidian,
+    Dusk,
 }
 
 impl ThemeKind {
@@ -189,6 +190,7 @@ impl ThemeKind {
             ThemeKind::Sakura => sakura(),
             ThemeKind::Tempest => tempest(),
             ThemeKind::Obsidian => obsidian(),
+            ThemeKind::Dusk => dusk(),
         }
     }
 
@@ -264,6 +266,7 @@ impl ThemeKind {
             ThemeKind::Sakura => "sakura",
             ThemeKind::Tempest => "tempest",
             ThemeKind::Obsidian => "obsidian",
+            ThemeKind::Dusk => "dusk",
         }
     }
 
@@ -339,6 +342,7 @@ impl ThemeKind {
             ThemeKind::Sakura,
             ThemeKind::Tempest,
             ThemeKind::Obsidian,
+            ThemeKind::Dusk,
         ]
     }
 
@@ -448,6 +452,7 @@ impl ThemeKind {
             "sakura" | "blossom" => Some(ThemeKind::Sakura),
             "tempest" | "storm" | "thunderstorm" => Some(ThemeKind::Tempest),
             "obsidian" | "volcanic-glass" => Some(ThemeKind::Obsidian),
+            "dusk" | "evening" => Some(ThemeKind::Dusk),
             _            => None,
         }
     }
@@ -2099,7 +2104,7 @@ mod tests {
 
     #[test]
     fn every_theme_is_constructible_and_named() {
-        assert_eq!(ThemeKind::all().len(), 69);
+        assert_eq!(ThemeKind::all().len(), 70);
         for k in ThemeKind::all() {
             let _ = k.theme();
             assert_eq!(ThemeKind::from_str(k.name()), Some(*k), "{}", k.name());
@@ -2657,5 +2662,35 @@ fn obsidian() -> Theme {
         property:      fg(Color::Rgb(0xde, 0xdc, 0xe6)),
         operator:      fg(Color::Rgb(0xd4, 0xce, 0xe8)),
         punctuation:   fg(Color::Rgb(0x5e, 0x5a, 0x6e)),
+    }
+}
+
+fn dusk() -> Theme {
+    // The sky just after sunset: lavender keywords, peach functions, mint
+    // strings and honey numbers on a plum-indigo ground. Same palette as the
+    // kitty, nvim and kshell Dusk themes (kshell's scripts/calm-themes.py).
+    Theme {
+        fg:            Color::Rgb(0xe4, 0xdc, 0xf3),
+        bg:            Color::Rgb(0x16, 0x12, 0x2a),
+        selection_bg:  Color::Rgb(0x34, 0x2b, 0x57),
+        line_number:   Style::new().fg(Color::Rgb(0x8a, 0x80, 0xa6)),
+        tilde:         Style::new().fg(Color::Rgb(0x21, 0x1b, 0x3a)),
+        status_bg:     Color::Rgb(0x11, 0x0e, 0x21),
+        status_fg:     Color::Rgb(0xe4, 0xdc, 0xf3),
+        border:        Color::Rgb(0xb3, 0x9d, 0xf2),
+        keyword:       fg_bold(Color::Rgb(0xb3, 0x9d, 0xf2)),
+        builtin:       fg(Color::Rgb(0x8f, 0xb0, 0xf5)),
+        rstype:        fg_bold(Color::Rgb(0xed, 0xe7, 0xfa)),
+        function:      fg(Color::Rgb(0xf4, 0xae, 0x8a)),
+        lifetime:      fg_italic(Color::Rgb(0x8f, 0xb0, 0xf5)),
+        string:        fg(Color::Rgb(0x9e, 0xd4, 0xb8)),
+        fstring_prefix:fg_bold(Color::Rgb(0xb9, 0xe5, 0xcf)),
+        comment:       fg_italic(Color::Rgb(0x6f, 0x66, 0x8f)),
+        number:        fg(Color::Rgb(0xeb, 0xc9, 0x7f)),
+        constant:      fg_bold(Color::Rgb(0xf0, 0x9a, 0x8a)),
+        decorator:     fg_italic(Color::Rgb(0xf0, 0x8f, 0xa5)),
+        property:      fg(Color::Rgb(0xe5, 0x8f, 0xb6)),
+        operator:      fg(Color::Rgb(0xb4, 0xac, 0xcb)),
+        punctuation:   fg(Color::Rgb(0x98, 0x90, 0xb5)),
     }
 }
