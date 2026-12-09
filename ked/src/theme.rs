@@ -1898,30 +1898,34 @@ fn ristretto() -> Theme {
     }
 }
 fn solitude() -> Theme {
-    // Synced from the kshell "Solitude" theme (accent #798186, highlight #a5aeb4).
+    // kshell's Solitude: flat dark slate and one warm colour, a bone white
+    // taken from its ink-drawing wallpaper. Each kind of token gets its own
+    // muted hue so code reads at a glance: bone keywords, steel-blue
+    // functions, pale silver types, sage strings, gold numbers, dusty rose
+    // constants, comments greyed back but still legible.
     Theme {
         fg:            Color::Rgb(0xca, 0xcc, 0xcc),
         bg:            Color::Rgb(0x10, 0x13, 0x15),
-        selection_bg:  Color::Rgb(0x38, 0x3c, 0x3e),
-        line_number:   Style::new().fg(Color::Rgb(0x4b, 0x4e, 0x55)),
-        tilde:         Style::new().fg(Color::Rgb(0x30, 0x33, 0x38)),
-        status_bg:     Color::Rgb(0x0b, 0x0d, 0x0f),
+        selection_bg:  Color::Rgb(0x34, 0x3d, 0x41),
+        line_number:   Style::new().fg(Color::Rgb(0x55, 0x5d, 0x62)),
+        tilde:         Style::new().fg(Color::Rgb(0x2c, 0x33, 0x37)),
+        status_bg:     Color::Rgb(0x0c, 0x0e, 0x10),
         status_fg:     Color::Rgb(0xca, 0xcc, 0xcc),
-        border:        Color::Rgb(0x9f, 0xa5, 0xa9),
-        keyword:       fg_bold(Color::Rgb(0x79, 0x81, 0x86)),
-        builtin:       fg(Color::Rgb(0xa5, 0xae, 0xb4)),
-        rstype:        fg_bold(Color::Rgb(0xa5, 0xae, 0xb4)),
-        function:      fg(Color::Rgb(0x95, 0x9b, 0x9e)),
-        lifetime:      fg_italic(Color::Rgb(0x4b, 0x4e, 0x55)),
-        string:        fg_italic(Color::Rgb(0xaf, 0xb6, 0xbb)),
-        fstring_prefix:fg_bold(Color::Rgb(0xaf, 0xb6, 0xbb)),
-        comment:       fg_italic(Color::Rgb(0x4b, 0x4e, 0x55)),
-        number:        fg(Color::Rgb(0x8f, 0x98, 0x9d)),
-        constant:      fg_bold(Color::Rgb(0x85, 0x8c, 0x90)),
-        decorator:     fg_italic(Color::Rgb(0x93, 0x9c, 0xa2)),
-        property:      fg(Color::Rgb(0xbb, 0xbe, 0xc0)),
-        operator:      fg(Color::Rgb(0x9f, 0xa5, 0xa9)),
-        punctuation:   fg(Color::Rgb(0x9c, 0x9e, 0x9e)),
+        border:        Color::Rgb(0xa8, 0xad, 0xb0),
+        keyword:       fg_bold(Color::Rgb(0xd9, 0xcc, 0xaf)),
+        builtin:       fg(Color::Rgb(0x7f, 0xb3, 0xae)),
+        rstype:        fg_bold(Color::Rgb(0xc4, 0xd0, 0xd8)),
+        function:      fg(Color::Rgb(0x9c, 0xbb, 0xd2)),
+        lifetime:      fg_italic(Color::Rgb(0x92, 0xa6, 0xbb)),
+        string:        fg(Color::Rgb(0xa3, 0xc2, 0x9c)),
+        fstring_prefix:fg_bold(Color::Rgb(0xb8, 0xd3, 0xb1)),
+        comment:       fg_italic(Color::Rgb(0x76, 0x7e, 0x84)),
+        number:        fg(Color::Rgb(0xdb, 0xb7, 0x74)),
+        constant:      fg_bold(Color::Rgb(0xd6, 0x97, 0xa0)),
+        decorator:     fg_italic(Color::Rgb(0xa9, 0x9f, 0xd3)),
+        property:      fg(Color::Rgb(0xb7, 0xc0, 0xc5)),
+        operator:      fg(Color::Rgb(0xa8, 0xad, 0xb0)),
+        punctuation:   fg(Color::Rgb(0x84, 0x8c, 0x91)),
     }
 }
 fn sunset() -> Theme {
