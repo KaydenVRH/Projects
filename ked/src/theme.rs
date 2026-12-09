@@ -116,6 +116,9 @@ pub enum ThemeKind {
     Tempest,
     Obsidian,
     Dusk,
+    /// kshell's Chameleon: the wallpaper's own colours, read from the palette
+    /// kshell writes, and read again when it changes.
+    Chameleon,
 }
 
 impl ThemeKind {
@@ -193,6 +196,7 @@ impl ThemeKind {
             ThemeKind::Tempest => tempest(),
             ThemeKind::Obsidian => obsidian(),
             ThemeKind::Dusk => dusk(),
+            ThemeKind::Chameleon => chameleon(),
         }
     }
 
@@ -270,6 +274,7 @@ impl ThemeKind {
             ThemeKind::Tempest => "tempest",
             ThemeKind::Obsidian => "obsidian",
             ThemeKind::Dusk => "dusk",
+            ThemeKind::Chameleon => "chameleon",
         }
     }
 
@@ -347,6 +352,7 @@ impl ThemeKind {
             ThemeKind::Tempest,
             ThemeKind::Obsidian,
             ThemeKind::Dusk,
+            ThemeKind::Chameleon,
         ]
     }
 
@@ -464,6 +470,7 @@ impl ThemeKind {
             // kshell's Dusk variants are other skies, the same colours
             "dusk" | "evening" | "dusk-orbit" | "dusk-nebula" | "dusk-rings" | "dusk-lake"
             | "dusk orbit" | "dusk nebula" | "dusk rings" | "dusk lake" => Some(ThemeKind::Dusk),
+            "chameleon" | "wallpaper" => Some(ThemeKind::Chameleon),
             _            => None,
         }
     }
@@ -2119,7 +2126,7 @@ mod tests {
 
     #[test]
     fn every_theme_is_constructible_and_named() {
-        assert_eq!(ThemeKind::all().len(), 71);
+        assert_eq!(ThemeKind::all().len(), 72);
         for k in ThemeKind::all() {
             let _ = k.theme();
             assert_eq!(ThemeKind::from_str(k.name()), Some(*k), "{}", k.name());
@@ -2746,5 +2753,67 @@ fn dusk() -> Theme {
         property:      fg(Color::Rgb(0xe5, 0x8f, 0xb6)),
         operator:      fg(Color::Rgb(0xb4, 0xac, 0xcb)),
         punctuation:   fg(Color::Rgb(0x98, 0x90, 0xb5)),
+    }
+}
+
+/// kshell's Chameleon: the palette kshell builds from the wallpaper
+/// (`~/.config/kshell/chameleon.json`, from the same table as the calm
+/// themes), mapped the way Dusk's is. Read again whenever the file changes —
+/// a stat a call, the file only when it's new. Dusk's until there is one.
+fn chameleon() -> Theme {
+    use std::sync::Mutex;
+    use std::time::SystemTime;
+    static CACHE: Mutex<Option<(SystemTime, Theme)>> = Mutex::new(None);
+
+    let Some(path) = std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config/kshell/chameleon.json")) else {
+        return dusk();
+    };
+    let Ok(modified) = std::fs::metadata(&path).and_then(|m| m.modified()) else { return dusk() };
+    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((seen, theme)) = cache.as_ref() {
+        if *seen == modified {
+            return theme.clone();
+        }
+    }
+    let read = || -> Option<Theme> {
+        let text = std::fs::read_to_string(&path).ok()?;
+        let json: serde_json::Value = serde_json::from_str(&text).ok()?;
+        let p = json.get("palette")?;
+        let c = |key: &str| -> Option<Color> {
+            let hex = p.get(key)?.as_str()?.trim_start_matches('#');
+            let v = u32::from_str_radix(hex.get(..6)?, 16).ok()?;
+            Some(Color::Rgb((v >> 16) as u8, (v >> 8) as u8, v as u8))
+        };
+        Some(Theme {
+            fg:            c("text")?,
+            bg:            c("bg")?,
+            selection_bg:  c("selection")?,
+            line_number:   fg(c("dim")?),
+            tilde:         fg(c("bg_light")?),
+            status_bg:     c("bg_dark")?,
+            status_fg:     c("text")?,
+            border:        c("accent")?,
+            keyword:       fg_bold(c("keyword")?),
+            builtin:       fg(c("kind")?),
+            rstype:        fg_bold(c("type")?),
+            function:      fg(c("func")?),
+            lifetime:      fg_italic(c("kind")?),
+            string:        fg(c("string")?),
+            fstring_prefix:fg_bold(c("string_b")?),
+            comment:       fg_italic(c("comment")?),
+            number:        fg(c("number")?),
+            constant:      fg_bold(c("boolean")?),
+            decorator:     fg_italic(c("special")?),
+            property:      fg(c("property")?),
+            operator:      fg(c("operator")?),
+            punctuation:   fg(c("punct")?),
+        })
+    };
+    match read() {
+        Some(theme) => {
+            *cache = Some((modified, theme.clone()));
+            theme
+        }
+        None => dusk(),
     }
 }
