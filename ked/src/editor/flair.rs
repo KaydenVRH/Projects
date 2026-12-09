@@ -1,7 +1,7 @@
 //! Flair: the flagship themes come alive.
 //!
 //! Stark, Arcane, Neon, Eclipse, Abyss, Forge, Frost, Phosphor, Sakura,
-//! Tempest and Obsidian each get three layers of motion,
+//! Tempest, Obsidian and Dusk each get three layers of motion,
 //! drawn after the text so they never cover it (particles only land on blank
 //! cells; the few effects that touch text only tint it):
 //!
@@ -12,7 +12,8 @@
 //!   grid and sun, a turning magic circle, an eclipse with its corona, a
 //!   seabed with swaying kelp, an arc reactor, an anvil throwing sparks, the
 //!   aurora over icy peaks, an oscilloscope, a moonlit cherry branch, a storm
-//!   at sea, a knapped blade of obsidian over ember-lit cracks.
+//!   at sea, a knapped blade of obsidian over ember-lit cracks, a ringed
+//!   planet and a crescent moon over the afterglow.
 //! - **Reactions** to what you do: typing throws sparks / motes / stardust /
 //!   bubbles; deleting makes the text glitch, dissolve into runes, burn or
 //!   sink or chip off in shards; saving sends a scan line, a magic circle,
@@ -39,6 +40,9 @@ pub enum Flavor {
     Sakura,
     Tempest,
     Obsidian,
+    /// The evening seen from orbit: stars, a ringed planet, a crescent moon,
+    /// shooting stars, stardust in lavender, starlight and the afterglow.
+    Dusk,
 }
 
 impl Flavor {
@@ -56,6 +60,7 @@ impl Flavor {
             ThemeKind::Sakura => Some(Flavor::Sakura),
             ThemeKind::Tempest => Some(Flavor::Tempest),
             ThemeKind::Obsidian => Some(Flavor::Obsidian),
+            ThemeKind::Dusk => Some(Flavor::Dusk),
             _ => None,
         }
     }
@@ -242,6 +247,12 @@ const RAIN: &[&str] = &["╲", "╲", "'"];
 const SHARDS: &[&str] = &["◆", "◢", "◤", "◣", "◥", "▴", "·"];
 const FLAKES: &[&str] = &["▴", "◦", "·", "˙"];
 const GLINTS: &[&str] = &["✦", "✧", "+", "·"];
+const DUSK_STARS: &[&str] = &["✧", "⋆", "·", "✦", "∙"];
+
+/// Dusk's afterglow peach and rose, for the few things the palette's roles
+/// don't cover.
+const PEACH: Color = Color::Rgb(0xf4, 0xae, 0x8a);
+const ROSE: Color = Color::Rgb(0xe5, 0x8f, 0xb6);
 
 /// The theme's colours as roles.
 #[derive(Clone, Copy)]
@@ -365,7 +376,7 @@ impl Flair {
                 let color = match flavor {
                     Flavor::Neon | Flavor::Forge => p.b,
                     Flavor::Abyss | Flavor::Frost | Flavor::Phosphor | Flavor::Sakura | Flavor::Tempest
-                    | Flavor::Obsidian => p.a,
+                    | Flavor::Obsidian | Flavor::Dusk => p.a,
                     _ => p.c,
                 };
                 self.glows.push(Glow { first: a, last: b, age: 0.0, life: 0.45, color });
@@ -377,7 +388,7 @@ impl Flair {
                         Flavor::Arcane => MOTES, Flavor::Abyss => BUBBLES, Flavor::Eclipse => STARDUST,
                         Flavor::Stark => HUD_BITS, Flavor::Neon => SPARKS, Flavor::Forge => EMBERS,
                         Flavor::Frost => SNOW, Flavor::Phosphor => HEX, Flavor::Sakura => PETALS,
-                        Flavor::Tempest => CRACKLE, Flavor::Obsidian => GLINTS,
+                        Flavor::Tempest => CRACKLE, Flavor::Obsidian => GLINTS, Flavor::Dusk => DUSK_STARS,
                     };
                     self.spawn(x, y, 0.0, -self.range(2.0, 5.0), 0.0, 0.7, glyphs, color, p.bg, Motion::Sway);
                 }
@@ -391,7 +402,7 @@ impl Flair {
                     Flavor::Neon => "▔", Flavor::Arcane => "∽", Flavor::Eclipse => "─",
                     Flavor::Abyss => "≈", Flavor::Stark => "▁", Flavor::Forge => "▄",
                     Flavor::Frost => "∗", Flavor::Phosphor => "▒", Flavor::Sakura => "~",
-                    Flavor::Tempest => "╌", Flavor::Obsidian => "─",
+                    Flavor::Tempest => "╌", Flavor::Obsidian => "─", Flavor::Dusk => "⋅",
                 };
                 self.sweeps.push(Sweep { age: 0.0, life: 0.35, color: p.b, up: true, glyph });
             }
@@ -471,6 +482,15 @@ impl Flair {
                     let col = if self.rand() < 0.6 { p.a } else { p.b };
                     self.spawn(x, y, ang.cos() * sp * 2.0, ang.sin() * sp, 0.0, self.range(0.12, 0.28), CRACKLE, col, p.bg, Motion::Ballistic);
                 }
+                Flavor::Dusk => {
+                    // Stardust: a few specks of starlight, lavender and the
+                    // afterglow, drifting up off the letter and winking out.
+                    let roll = self.rand();
+                    let col = if roll < 0.45 { p.a } else if roll < 0.75 { p.b } else { PEACH };
+                    let vx = self.range(-4.0, 4.0) * power;
+                    let vy = -self.range(2.0, 6.0) * power;
+                    self.spawn(x, y, vx, vy, -1.5, self.range(0.6, 1.2), DUSK_STARS, col, p.bg, Motion::Sway);
+                }
                 Flavor::Obsidian => {
                     // Knapping: a tiny flake flicked off, glinting as it falls.
                     let col = if self.rand() < 0.5 { p.b } else { p.a };
@@ -495,6 +515,7 @@ impl Flair {
             Flavor::Sakura => (PETALS, p.a, 5.0),
             Flavor::Tempest => (CRACKLE, p.b, 0.0),
             Flavor::Obsidian => (SHARDS, p.a, 24.0),
+            Flavor::Dusk => (DUSK_STARS, PEACH, -4.0),
         };
         for _ in 0..2 {
             let vx = self.range(-6.0, 6.0);
@@ -592,6 +613,17 @@ impl Flair {
                             let ang = self.range(0.0, std::f32::consts::TAU);
                             self.spawn(cx, row as f32, ang.cos() * 30.0, ang.sin() * 12.0, 0.0,
                                        self.range(0.1, 0.25), CRACKLE, p.b, p.bg, Motion::Ballistic);
+                        }
+                    }
+                    Flavor::Dusk => {
+                        // The letters go to starlight and rise away, each
+                        // leaving a speck of stardust behind.
+                        self.ghost(cx, row as f32, self.range(-0.5, 0.5), -self.range(1.0, 3.0), 0.0,
+                                   self.range(0.25, 0.5), glyph, p.b, p.a);
+                        if self.rand() < 0.5 {
+                            self.spawn(cx, row as f32, self.range(-2.0, 2.0), -self.range(2.0, 5.0), 0.0,
+                                       self.range(0.7, 1.4), DUSK_STARS, if self.rand() < 0.6 { p.a } else { ROSE },
+                                       p.bg, Motion::Sway);
                         }
                     }
                     Flavor::Obsidian => {
@@ -708,6 +740,21 @@ impl Flair {
                 self.glows.push(Glow { first: self.area.y, last: bottom, age: 0.0, life: 0.16, color: p.b });
                 self.rings.push(Ring { x, y: cy, age: 0.0, life: 0.5, reach: reach * 0.4, glyph: "+", color: p.d, runes: false });
             }
+            Flavor::Dusk => {
+                // A shooting star across the screen, its tail of lavender
+                // warming into the afterglow, and a ring of stars where it
+                // passes the middle.
+                let y = cy - self.area.height as f32 * 0.2;
+                let x_start = (self.area.x + self.gutter) as f32;
+                for i in 0..14 {
+                    let k = i as f32;
+                    let col = if i == 0 { p.b } else if i < 5 { p.a } else if i < 9 { ROSE } else { PEACH };
+                    self.spawn(x_start - k * 1.8, y - k * 0.25, 60.0, 8.0, 0.0, 0.75 - k * 0.04,
+                               if i == 0 { &["✦"] } else if i < 6 { &["━"] } else { &["─"] }, col, p.bg, Motion::Ballistic);
+                }
+                self.rings.push(Ring { x: cx, y: cy, age: -0.2, life: 0.9, reach: reach * 0.7, glyph: "✧", color: p.a, runes: false });
+                self.rings.push(Ring { x: cx, y: cy, age: -0.3, life: 0.9, reach: reach * 0.5, glyph: "·", color: PEACH, runes: false });
+            }
             Flavor::Obsidian => {
                 // Polished: a glint runs along the line, its echo along the
                 // lines either side, and a star of light where it leaves.
@@ -734,7 +781,7 @@ impl Flair {
             Flavor::Neon => SPARKS, Flavor::Arcane => MOTES, Flavor::Eclipse => STARDUST,
             Flavor::Abyss => BUBBLES, Flavor::Stark => HUD_BITS, Flavor::Forge => FORGE_SPARKS,
             Flavor::Frost => ICE, Flavor::Phosphor => BLOCKS, Flavor::Sakura => PETALS,
-            Flavor::Tempest => CRACKLE, Flavor::Obsidian => GLINTS,
+            Flavor::Tempest => CRACKLE, Flavor::Obsidian => GLINTS, Flavor::Dusk => DUSK_STARS,
         };
         for i in 0..steps.min(40) {
             let t = i as f32 / steps.max(1) as f32;
@@ -863,6 +910,14 @@ impl Flair {
                     let col = if self.rand() < 0.75 { mix(p.a, p.bg, 0.25) } else { p.b };
                     self.spawn(x, y, 0.0, 0.0, 0.0, self.range(0.5, 1.1), &["·", "✧", "✦", "✧", "·"], col, p.bg, Motion::Ballistic);
                 }
+                Flavor::Dusk => {
+                    // A star coming out somewhere in the dark, then fading.
+                    let (x, y) = (x0 + w * self.range(0.25, 1.0), y0 + self.rand() * h);
+                    let roll = self.rand();
+                    let col = if roll < 0.5 { mix(p.b, p.bg, 0.2) } else if roll < 0.8 { p.a } else { PEACH };
+                    self.spawn(x, y, 0.0, 0.0, 0.0, self.range(1.2, 2.6), &["·", "⋆", "✧", "✦", "✧", "⋆", "·"], col, p.bg,
+                               Motion::Ballistic);
+                }
                 Flavor::Eclipse | Flavor::Stark => {}
             }
         }
@@ -876,6 +931,15 @@ impl Flair {
                     for i in 0..6 {
                         self.spawn(x - i as f32 * 1.6, y - i as f32 * 0.4, 34.0, 8.0, 0.0, 0.5 - i as f32 * 0.05,
                                    if i == 0 { &["✦"] } else { &["·"] }, p.a, p.bg, Motion::Ballistic);
+                    }
+                }
+                Flavor::Dusk => {
+                    // A shooting star, its tail lavender warming to peach.
+                    let (x, y) = (x0 + self.rand() * w * 0.6, y0 + self.rand() * h * 0.5);
+                    for i in 0..7 {
+                        let col = if i == 0 { p.b } else if i < 3 { p.a } else { PEACH };
+                        self.spawn(x - i as f32 * 1.6, y - i as f32 * 0.4, 30.0, 7.0, 0.0, 0.6 - i as f32 * 0.05,
+                                   if i == 0 { &["✦"] } else { &["·"] }, col, p.bg, Motion::Ballistic);
                     }
                 }
                 Flavor::Abyss => {
@@ -1013,11 +1077,11 @@ impl Flair {
         self.horizon(buf, flavor, p);
 
         // Still life: Eclipse's stars, Stark's grid dots.
-        if matches!(flavor, Flavor::Eclipse | Flavor::Stark) {
+        if matches!(flavor, Flavor::Eclipse | Flavor::Stark | Flavor::Dusk) {
             for y in a.y..a.y + a.height {
                 for x in text_x..a.x + a.width {
                     let h = cell_hash(x, y, 7);
-                    let density = if flavor == Flavor::Eclipse { 0.012 } else { 0.0 };
+                    let density = match flavor { Flavor::Eclipse => 0.012, Flavor::Dusk => 0.016, _ => 0.0 };
                     if flavor == Flavor::Stark {
                         // A faint HUD lattice every few cells in the margin.
                         if (x - text_x) % 12 == 11 && (y - a.y) % 4 == 3 && blank(buf, x, y) {
@@ -1027,8 +1091,10 @@ impl Flair {
                     }
                     if h < density {
                         let tw = ((self.clock * (1.0 + h * 90.0) + h * 300.0).sin() * 0.5 + 0.5).powf(3.0);
-                        let glyph = STARS[(cell_hash(x, y, 9) * STARS.len() as f32) as usize % STARS.len()];
-                        let col = mix(p.bg, if h < 0.004 { p.a } else { p.c }, 0.25 + 0.75 * tw);
+                        let set_ = if flavor == Flavor::Dusk { DUSK_STARS } else { STARS };
+                        let glyph = set_[(cell_hash(x, y, 9) * set_.len() as f32) as usize % set_.len()];
+                        let far = if flavor == Flavor::Dusk { p.b } else { p.c };
+                        let col = mix(p.bg, if h < 0.004 { p.a } else { far }, 0.25 + 0.75 * tw);
                         put(buf, x, y, glyph, col, false);
                     }
                 }
@@ -1600,6 +1666,98 @@ impl Flair {
                         set(buf, x, y, glyph, Color::Rgb(255, 255, 255));
                         x += step;
                     }
+                }
+            }
+            Flavor::Dusk => {
+                // The evening seen from orbit: a ringed planet lit from the
+                // sunset side, a crescent moon beyond it, a satellite creeping
+                // across, and the afterglow lying along the bottom.
+                let r = ((h as f32 - 4.0) / 2.0).min(w as f32 / 16.0).clamp(1.5, 5.0);
+                let cy = top as f32 + 1.0 + (h as f32 - 3.0) * 0.5;
+                let pcx = x0 as f32 + w as f32 * 0.4;
+                let inside = |x: i32, y: i32| x >= x0 as i32 && y >= top as i32 && x < (a.x + a.width) as i32 && y < bottom as i32;
+                let paint = |buf: &mut Buffer, x: i32, y: i32, glyph: &str, color: Color| {
+                    if !inside(x, y) { return }
+                    if let Some(cell) = buf.cell_mut((x as u16, y as u16)) {
+                        if cell.symbol() == " " || cell.symbol() == "~" || cell.symbol() == "─" {
+                            cell.set_symbol(glyph);
+                            cell.set_fg(color);
+                        }
+                    }
+                };
+                let on_planet = |x: f32, y: f32| {
+                    let dx = (x - pcx) / 2.0;
+                    let dy = y - cy;
+                    dx * dx + dy * dy <= r * r
+                };
+                // the ring: a flat ellipse, its far side behind the planet
+                let ring_a = r * 2.0 * 2.1;
+                let ring_b = (r * 0.45).max(1.0);
+                let ring = |buf: &mut Buffer, front: bool| {
+                    let mut x = pcx - ring_a;
+                    while x <= pcx + ring_a {
+                        let u = (x - pcx) / ring_a;
+                        let off = ring_b * (1.0 - u * u).max(0.0).sqrt();
+                        let y = if front { cy + off * 0.6 } else { cy - off * 0.6 };
+                        let lit = (0.5 + 0.5 * u).clamp(0.0, 1.0);
+                        let col = mix(mix(p.bg, p.a, if front { 0.85 } else { 0.45 }), PEACH, lit * if front { 0.8 } else { 0.4 });
+                        let (xi, yi) = (x.round() as i32, y.round() as i32);
+                        if front || !on_planet(x, yi as f32) {
+                            if front {
+                                if inside(xi, yi) {
+                                    if let Some(cell) = buf.cell_mut((xi as u16, yi as u16)) {
+                                        cell.set_symbol(if u.abs() < 0.7 { "━" } else { "─" });
+                                        cell.set_fg(col);
+                                    }
+                                }
+                            } else {
+                                paint(buf, xi, yi, "─", col);
+                            }
+                        }
+                        x += 1.0;
+                    }
+                };
+                ring(buf, false);
+                // the planet, shaded from the sunset side (the right)
+                for y in (cy - r).floor() as i32..=(cy + r).ceil() as i32 {
+                    for x in (pcx - r * 2.0).floor() as i32..=(pcx + r * 2.0).ceil() as i32 {
+                        if !on_planet(x as f32, y as f32) { continue }
+                        let dx = (x as f32 - pcx) / 2.0 / r;
+                        let dy = (y as f32 - cy) / r;
+                        let nz = (1.0 - dx * dx - dy * dy).max(0.0).sqrt();
+                        let light = (dx * 0.8 - dy * 0.3 + nz * 0.35).clamp(0.0, 1.0);
+                        let glyph = if light > 0.62 { "█" } else if light > 0.4 { "▓" } else if light > 0.2 { "▒" } else { "░" };
+                        let col = if light > 0.5 {
+                            mix(ROSE, PEACH, (light - 0.5) * 2.0)
+                        } else {
+                            mix(mix(p.bg, p.a, 0.35), ROSE, light * 2.0)
+                        };
+                        paint(buf, x, y, glyph, col);
+                    }
+                }
+                ring(buf, true);
+                // a little moon going round on the ring
+                let ang = t * 0.3;
+                let (mx, my) = (pcx + ang.cos() * ring_a, cy + ang.sin() * ring_b * 0.6);
+                if ang.sin() > 0.0 || !on_planet(mx, my) {
+                    set(buf, mx.round() as i32, my.round() as i32, "●", p.b);
+                }
+                // the crescent moon off to the right
+                let (moon_x, moon_y) = ((x0 as f32 + w as f32 * 0.82) as i32, top as i32 + 1);
+                set(buf, moon_x, moon_y, "☽", p.b);
+                // a satellite creeping over, glinting now and then
+                let sx = x0 as f32 + ((t * 1.6) % (w as f32 + 20.0)) - 10.0;
+                let sy = top as f32 + 1.0 + (h as f32 * 0.12);
+                let glint = (t * 2.3).sin() > 0.92;
+                set(buf, sx as i32, sy as i32, if glint { "✦" } else { "·" }, if glint { p.b } else { mix(p.bg, p.b, 0.6) });
+                // the afterglow along the bottom, brightest in the middle
+                let ground = bottom as i32 - 1;
+                for x in x0..x0 + w {
+                    let u = (x - x0) as f32 / w as f32 * 2.0 - 1.0;
+                    let warm = (1.0 - u * u).max(0.0);
+                    let shimmer = 0.85 + 0.15 * ((t * 0.7 + x as f32 * 0.21).sin());
+                    set(buf, x as i32, ground, if warm > 0.6 { "━" } else { "─" },
+                        mix(mix(p.bg, p.a, 0.3), mix(ROSE, PEACH, warm), warm * shimmer));
                 }
             }
             Flavor::Obsidian => {
