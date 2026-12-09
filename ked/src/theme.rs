@@ -448,7 +448,11 @@ impl ThemeKind {
             "arcane-moonsteel" | "arcane_moonsteel" | "arcane moonsteel" | "moonsteel" => Some(ThemeKind::ArcaneMoonsteel),
             "neon" | "cyberpunk" => Some(ThemeKind::Neon),
             "neon-violet" | "neon_violet" | "neon violet" => Some(ThemeKind::NeonViolet),
-            "eclipse" | "solar-slate" => Some(ThemeKind::Eclipse),
+            "eclipse" | "solar-slate" 
+            // kshell's Eclipse variants: its other skies
+            | "eclipse-blood-moon" | "eclipse-ring-of-fire" | "eclipse-aurora" | "eclipse-binary" | "eclipse-corona"
+            | "eclipse blood moon" | "eclipse ring of fire" | "eclipse aurora" | "eclipse binary" | "eclipse corona"
+            => Some(ThemeKind::Eclipse),
             "abyss" | "deep-sea" => Some(ThemeKind::Abyss),
             "forge" | "smithy" => Some(ThemeKind::Forge),
             "frost" | "aurora-night" => Some(ThemeKind::Frost),
