@@ -457,7 +457,9 @@ impl ThemeKind {
             "sakura" | "blossom" => Some(ThemeKind::Sakura),
             "tempest" | "storm" | "thunderstorm" => Some(ThemeKind::Tempest),
             "obsidian" | "volcanic-glass" => Some(ThemeKind::Obsidian),
-            "dusk" | "evening" => Some(ThemeKind::Dusk),
+            // kshell's Dusk variants are other skies, the same colours
+            "dusk" | "evening" | "dusk-orbit" | "dusk-nebula" | "dusk-rings" | "dusk-lake"
+            | "dusk orbit" | "dusk nebula" | "dusk rings" | "dusk lake" => Some(ThemeKind::Dusk),
             _            => None,
         }
     }
