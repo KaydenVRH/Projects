@@ -279,6 +279,11 @@ impl Editor {
                 self.lsp.menu = None;
                 self.lsp_request(Some('.'));
             }
+            // a path: `Vec::`, `std::io::` (Rust, C++)
+            KeyCode::Char(':') if plain && line[..line.floor_char_boundary(self.cx.min(line.len()))].ends_with("::") => {
+                self.lsp.menu = None;
+                self.lsp_request(Some(':'));
+            }
             KeyCode::Char(c) if plain && is_word(c) => {
                 self.lsp_filter();
                 self.lsp_request(None);
