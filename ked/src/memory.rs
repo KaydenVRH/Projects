@@ -261,7 +261,9 @@ struct Frontmatter {
     review: Option<String>,
     #[serde(default, skip_serializing_if = "is_zero_f64")]
     interval: f64,
-    #[serde(default = "default_ease")]
+    // Left out when it is the default, so a note nobody reviews doesn't
+    // carry `ease = 2.5` (recall drops these keys too).
+    #[serde(default = "default_ease", skip_serializing_if = "is_default_ease")]
     ease: f64,
     /// Keys ked doesn't use (recall's `source`, `done_at`, a Reminders id, …),
     /// carried through untouched so saving here never strips them.
@@ -277,6 +279,9 @@ fn is_zero_u8(n: &u8) -> bool {
 }
 fn is_zero_f64(n: &f64) -> bool {
     *n == 0.0
+}
+fn is_default_ease(e: &f64) -> bool {
+    *e == 2.5
 }
 fn default_ease() -> f64 {
     2.5

@@ -14,7 +14,7 @@
 //!   - Yank / delete / paste (yy / dd / p / P)
 //!
 //! USAGE:
-//!   ked [OPTIONS] [FILE]
+//!   ked [OPTIONS] [+LINE] [FILE]
 //!   ked main.rs          # open a file
 //!   ked --help           # list every option
 //!   ked --due            # today's reminders, no TUI
@@ -53,8 +53,8 @@ use ratatui::{backend::CrosstermBackend, Terminal};
 /// What the command line asked for.
 #[derive(Debug, PartialEq, Eq)]
 enum Cli {
-    /// Start the editor (optionally opening a file).
-    Run(Option<String>),
+    /// Start the editor (optionally opening a file, at a line: `ked +12 file`).
+    Run(Option<String>, Option<usize>),
     Help,
     Version,
     Remember(String),
@@ -74,6 +74,7 @@ enum Cli {
 /// typo like `ked --hlep` can never leave the shell in raw mode.
 fn parse_cli(args: &[String]) -> Result<Cli, String> {
     let mut files: Vec<String> = Vec::new();
+    let mut line: Option<usize> = None;
     let mut only_files = false;
     let mut i = 1; // skip argv[0]
     while i < args.len() {
@@ -85,6 +86,11 @@ fn parse_cli(args: &[String]) -> Result<Cli, String> {
         }
         match a {
             "--" => only_files = true,
+            // `+N`: open at line N, as vim and nano take it (recall uses it
+            // to open a note at a task).
+            other if other.len() > 1 && other.starts_with('+') && other[1..].parse::<usize>().is_ok() => {
+                line = other[1..].parse().ok();
+            }
             "-h" | "--help" => return Ok(Cli::Help),
             "-V" | "--version" => return Ok(Cli::Version),
             "-r" | "--remember" => {
@@ -117,7 +123,7 @@ fn parse_cli(args: &[String]) -> Result<Cli, String> {
             files.len()
         ));
     }
-    Ok(Cli::Run(files.into_iter().next()))
+    Ok(Cli::Run(files.into_iter().next(), line))
 }
 
 fn print_help() {
@@ -125,7 +131,7 @@ fn print_help() {
         r#"ked {version} — a vim-like terminal editor
 
 USAGE:
-    ked [OPTIONS] [FILE]
+    ked [OPTIONS] [+LINE] [FILE]
 
 OPTIONS:
     -h, --help              show this help and exit
@@ -281,11 +287,14 @@ fn main() -> Result<()> {
                 println!("{}", d.format("%H:%M"));
             }
         }
-        Cli::Run(file) => {
+        Cli::Run(file, line) => {
             // Build the editor *before* touching the terminal, so a bad
             // path or permission error prints normally and leaves the
             // shell exactly as it was.
             let mut editor = editor::Editor::new(file.as_deref(), &config)?;
+            if let Some(n) = line {
+                editor.goto_line(n);
+            }
             run_tui(&mut editor)?;
         }
     }
@@ -487,10 +496,14 @@ mod tests {
 
     #[test]
     fn parses_common_commands() {
-        assert_eq!(parse_cli(&argv(&["ked"])), Ok(Cli::Run(None)));
+        assert_eq!(parse_cli(&argv(&["ked"])), Ok(Cli::Run(None, None)));
         assert_eq!(
             parse_cli(&argv(&["ked", "src/main.rs"])),
-            Ok(Cli::Run(Some("src/main.rs".into())))
+            Ok(Cli::Run(Some("src/main.rs".into()), None))
+        );
+        assert_eq!(
+            parse_cli(&argv(&["ked", "+12", "notes.md"])),
+            Ok(Cli::Run(Some("notes.md".into()), Some(12)))
         );
         assert_eq!(parse_cli(&argv(&["ked", "--version"])), Ok(Cli::Version));
         assert_eq!(parse_cli(&argv(&["ked", "-h"])), Ok(Cli::Help));
@@ -525,7 +538,7 @@ mod tests {
     fn dashdash_allows_dashed_filenames() {
         assert_eq!(
             parse_cli(&argv(&["ked", "--", "--weird-name"])),
-            Ok(Cli::Run(Some("--weird-name".into())))
+            Ok(Cli::Run(Some("--weird-name".into()), None))
         );
     }
 

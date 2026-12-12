@@ -3,6 +3,17 @@
 use super::*;
 
 impl Editor {
+    /// Put the cursor on line `num` (1-based), centred on screen.
+    pub fn goto_line(&mut self, num: usize) {
+        let line = num.saturating_sub(1);
+        self.cy = line.min(self.lines.len().saturating_sub(1));
+        self.cx = 0;
+        self.left = 0;
+        let page = self.page_rows().max(1);
+        self.top = self.cy.saturating_sub(page / 2);
+        self.clamp_scroll();
+    }
+
     // ═══════════════════════════════════════════════════════════════
     //  Command execution
     // ═══════════════════════════════════════════════════════════════
@@ -251,13 +262,7 @@ impl Editor {
             // :<number> — jump to line
             cmd_name if cmd_name.parse::<usize>().is_ok() => {
                 let num: usize = cmd_name.parse().unwrap();
-                let line = num.saturating_sub(1);
-                self.cy = line.min(self.lines.len().saturating_sub(1));
-                self.cx = 0;
-                self.left = 0;
-                let page = self.page_rows().max(1);
-                self.top = self.cy.saturating_sub(page / 2);
-                self.clamp_scroll();
+                self.goto_line(num);
             }
             // Unknown command.
             _ => {
