@@ -934,8 +934,16 @@ fn big_headings_take_two_rows_and_scrolling_counts_them() {
     assert_eq!(&ed.row_map[..6], &[Some(0), Some(1), None, Some(2), Some(3), None]);
     // The heading text itself is drawn with OSC 66, not into the cells.
     let out = String::from_utf8_lossy(&ed.take_graphics()).to_string();
-    assert!(out.contains("\x1b]66;s=2;Big title\x1b\\"), "{out:?}");
-    assert!(out.contains("\x1b]66;s=2:n=3:d=4:v=2:w=3;Seco\x1b\\"), "{out:?}");
+    // The mark is part of the big text, so it sits on the text's line.
+    assert!(out.contains("\x1b]66;s=2;◉ Big title\x1b\\"), "{out:?}");
+    assert!(out.contains("\x1b]66;s=2:n=3:d=4:v=2:w=1;○\x1b\\\x1b]66;s=2:n=3:d=4:v=2:w=3; Sec\x1b\\"), "{out:?}");
+    // Before the next frame, each big heading is taken off by a blank in
+    // its top-left cell.
+    let pre = String::from_utf8_lossy(&ed.take_pre_frame()).to_string();
+    // (Its whole top row, so every block in it goes.)
+    assert_eq!(pre.matches("\x1b[0m").count(), 4, "{pre:?}");
+    assert!(pre.contains(&format!("{}\x1b[0m", " ".repeat(sized_cols(1, "◉ Big title")))), "{pre:?}");
+    assert!(ed.take_pre_frame().is_empty());
     assert!(!screen_rows(&term).join("\n").contains("Big title"));
     // And the cursor is put back afterwards.
     assert!(out.ends_with(&format!("\x1b[{};{}H", ed.cursor_screen.unwrap().1 + 1, ed.cursor_screen.unwrap().0 + 1)));
@@ -966,3 +974,37 @@ fn render_command_toggles() {
     assert!(!ed.md_render);
 }
 
+
+#[test]
+fn transparent_rendering_paints_no_backgrounds() {
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
+    let mut ed = md_editor(&["top", "# Title", "```rust", "let x = 1;", "```", "end"], true);
+    ed.transparent = true;
+    let mut term = Terminal::new(TestBackend::new(60, 12)).unwrap();
+    term.draw(|f| ed.render(f)).unwrap();
+    let buf = term.backend().buffer();
+    let gutter = ed.gutter_width() as u16 + 1;
+    // Every content cell under the cursor's line keeps the default background.
+    for y in 2..9 {
+        for x in gutter..60 {
+            assert_eq!(buf[(x, y)].bg, Color::Reset, "cell {x},{y}");
+        }
+    }
+    let out = String::from_utf8_lossy(&ed.take_graphics()).to_string();
+    assert!(out.contains("◉ Title") && !out.contains(";48;2;"), "no background on the big text: {out:?}");
+}
+
+#[test]
+fn big_headings_are_not_drawn_over_popups() {
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
+    let mut ed = md_editor(&["top", "# Title", "text"], true);
+    let mut term = Terminal::new(TestBackend::new(80, 24)).unwrap();
+    term.draw(|f| ed.render(f)).unwrap();
+    assert!(String::from_utf8_lossy(&ed.take_graphics()).contains("Title"));
+    // The help panel covers the editor: the heading stays under it.
+    ed.state = State::Help;
+    term.draw(|f| ed.render(f)).unwrap();
+    assert!(!String::from_utf8_lossy(&ed.take_graphics()).contains("Title"));
+}

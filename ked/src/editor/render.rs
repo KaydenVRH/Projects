@@ -227,6 +227,7 @@ impl Editor {
                     self.theme.theme().bg,
                     visible_content_cols,
                     self.text_sizing,
+                    self.transparent,
                 ))
             } else {
                 None
@@ -239,7 +240,7 @@ impl Editor {
             last_band = Some(row_bg);
             if let Some((level, text, col)) = md_row.as_ref().and_then(|r| r.sized.clone()) {
                 sized.push((
-                    editor_area.x + gutter as u16 + col as u16 - 1,
+                    editor_area.x + gutter as u16 + col as u16,
                     editor_area.y + row as u16,
                     level,
                     text,
@@ -494,15 +495,9 @@ impl Editor {
         self.row_map = row_map;
         // Queue kitty-graphics placements for the images blanked above.
         self.queue_md_images(&md_images, editor_area, gutter);
-        // And the big headings, drawn over their blank cells every frame
-        // (anything the frame wrote there has wiped them).
-        if !sized.is_empty() {
-            for (x, y, level, text, bg) in &sized {
-                let esc = md_sized_escape(*level, text, *x, *y, heading_colour(*level, &theme), *bg);
-                self.graphics_out.extend(esc);
-            }
-            self.sized_pending = true;
-        }
+        // The big headings are drawn at the very end, over whatever of
+        // them no popup covers.
+        self.sized_queue = sized;
         } // end else (normal content)
 
         // ── 2. buffer bar ──────────────────────────────────────────
@@ -548,14 +543,6 @@ impl Editor {
             }
         }
 
-        // The big headings moved the terminal's cursor: put it back where
-        // this frame left the editor's.
-        if std::mem::take(&mut self.sized_pending) {
-            if let Some((cx, cy)) = self.cursor_screen {
-                self.graphics_out.extend(format!("\x1b[{};{}H", cy + 1, cx + 1).into_bytes());
-            }
-        }
-
         // ── flair: the flagship themes' animations, over the text ──
         if !is_splash {
             let gutter = self.gutter_width() as u16 + 1;
@@ -592,6 +579,39 @@ impl Editor {
         }
         // The completion menu, under the cursor.
         self.render_completion(f, area, &theme);
+
+        // Big headings (kitty text sizing), drawn over their blank cells
+        // every frame: anything the frame wrote there has wiped them. One
+        // that a popup, menu or panel now covers is left out, or it would
+        // be drawn on top of it.
+        let queue = std::mem::take(&mut self.sized_queue);
+        if !queue.is_empty() {
+            let buf = f.buffer_mut();
+            let clear = |x: u16, y: u16, w: u16| {
+                (y..y + 2).all(|yy| {
+                    (x..x + w).all(|xx| {
+                        buf.area.contains(Position::new(xx, yy)) && buf[(xx, yy)].symbol() == " "
+                    })
+                })
+            };
+            let mut drew = false;
+            for (x, y, level, text, bg) in &queue {
+                let w = sized_cols(*level, text) as u16;
+                if !clear(*x, *y, w) {
+                    continue;
+                }
+                let esc = md_sized_escape(*level, text, *x, *y, heading_colour(*level, &theme), *bg);
+                self.graphics_out.extend(esc);
+                self.sized_drawn.push((*x, *y, w, *bg));
+                drew = true;
+            }
+            // Put the terminal's cursor back where this frame left it.
+            if drew {
+                if let Some((cx, cy)) = self.cursor_screen {
+                    self.graphics_out.extend(format!("\x1b[{};{}H", cy + 1, cx + 1).into_bytes());
+                }
+            }
+        }
 
         // Cursor shape per mode (applied in main.rs after draw)
         let prompt_active =

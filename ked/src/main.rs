@@ -433,6 +433,15 @@ fn run_tui(editor: &mut editor::Editor) -> Result<()> {
         // ratatui hides/shows and repositions the cursor itself at the
         // end of draw().  Do NOT hide it here every frame: the
         // hide/show toggle at ~60 fps is what made the cursor flicker.
+        // Big headings (kitty text sizing) and ratatui's diff: if the layout
+        // around them moved, start from a cleared screen; otherwise take last
+        // frame's off first, since ratatui must never write into a live
+        // multicell block (kitty would shift its text).
+        if editor.needs_clear() {
+            terminal.clear()?;
+        } else {
+            sink.0.borrow_mut().extend_from_slice(&editor.take_pre_frame());
+        }
         terminal.draw(|f| editor.render(f))?;
         // The frame is queued, not written. Append the kitty-graphics
         // placements (they already end with a cursor move) and hand the whole

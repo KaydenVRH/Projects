@@ -518,6 +518,16 @@ fn sized_chunks(text: &str) -> Vec<(String, usize)> {
     let mut cur = String::new();
     let mut cw = 0usize;
     for ch in text.chars() {
+        // A symbol (the heading's mark) goes in a chunk of its own: kitty
+        // lays out a mixed chunk wrongly.
+        if !ch.is_ascii() {
+            if !cur.is_empty() {
+                out.push((std::mem::take(&mut cur), (3 * cw).div_ceil(4).max(1)));
+                cw = 0;
+            }
+            out.push((ch.to_string(), (3 * char_width(ch)).div_ceil(4).max(1)));
+            continue;
+        }
         cur.push(ch);
         cw += char_width(ch);
         if cw >= 4 {
@@ -654,7 +664,9 @@ fn tidy_task(spans: Vec<Span<'static>>, when: Style) -> Vec<Span<'static>> {
 }
 
 /// Render one (non-cursor) markdown line. `base_bg` is the theme's real
-/// background, to tint bands from.
+/// background, to tint bands from; with `transparent` nothing gets a
+/// background at all, since the terminal only lets the desktop show
+/// through cells with its default background.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn md_render_row(
     raw: &str,
@@ -665,38 +677,44 @@ pub(super) fn md_render_row(
     base_bg: Color,
     width: usize,
     sizing: bool,
+    transparent: bool,
 ) -> MdRow {
     let dim = Style::new().fg(theme.comment.fg.unwrap_or(theme.fg));
     let edge = Style::new().fg(blend_colors(theme.border, theme.fg, 0.0, 0.25));
     let accent = theme.keyword.fg.unwrap_or(theme.fg);
-    let code_bg = blend_colors(base_bg, theme.fg, 0.0, 0.06);
+    let tint = |c: Color, by: f32| if transparent { None } else { Some(blend_colors(base_bg, c, 0.0, by)) };
+    let code_bg = tint(theme.fg, 0.06);
     let plain = |spans| MdRow { spans, bg: None, sized: None };
     match kind {
         MdLine::Heading(level) => {
             let colour = heading_colour(*level, theme);
-            let band = blend_colors(base_bg, colour, 0.0, 0.14);
+            let band = tint(colour, 0.14);
             let text: String = segs.iter().map(|s| s.display.as_str()).collect::<String>().trim().to_string();
             let icon = Span::styled(
                 HEADING_ICONS[(*level as usize - 1).min(5)],
                 Style::new().fg(colour).add_modifier(Modifier::BOLD),
             );
             if sizing && *level <= 2 {
-                // Fit what fits; the rest of the row is the band.
-                let room = width.saturating_sub(3);
-                let mut shown = String::new();
-                for ch in text.chars() {
-                    let mut next = shown.clone();
-                    next.push(ch);
-                    if sized_cols(*level, &next) > room {
-                        break;
+                // The mark and the text, drawn big together (so the mark
+                // sits on the text's line). Fit what fits, with an ellipsis.
+                let full = format!("{}{text}", HEADING_ICONS[(*level as usize - 1).min(5)]);
+                let mut shown = full.clone();
+                if sized_cols(*level, &shown) > width {
+                    let mut cut = String::new();
+                    for ch in full.chars() {
+                        let next = format!("{cut}{ch}…");
+                        if sized_cols(*level, &next) > width {
+                            break;
+                        }
+                        cut.push(ch);
                     }
-                    shown = next;
+                    shown = format!("{}…", cut.trim_end());
                 }
                 let cols = sized_cols(*level, &shown);
                 return MdRow {
-                    spans: vec![icon, Span::raw(" ".repeat(cols + 1))],
-                    bg: Some(band),
-                    sized: Some((*level, shown, 3)),
+                    spans: vec![Span::raw(" ".repeat(cols))],
+                    bg: band,
+                    sized: Some((*level, shown, 0)),
                 };
             }
             let mut spans = vec![icon];
@@ -706,18 +724,18 @@ pub(super) fn md_render_row(
                     spans.push(Span::styled(s.display.clone(), md_seg_style(s.kind, theme).patch(style)));
                 }
             }
-            MdRow { spans, bg: Some(band), sized: None }
+            MdRow { spans, bg: band, sized: None }
         }
         MdLine::FenceOpen(lang) => MdRow {
             spans: vec![Span::styled(
                 format!(" \u{F0169} {}", if lang.is_empty() { "code" } else { lang.as_str() }),
                 dim.add_modifier(Modifier::ITALIC),
             )],
-            bg: Some(code_bg),
+            bg: code_bg,
             sized: None,
         },
-        MdLine::Code => MdRow { spans: md_seg_spans(segs, theme), bg: Some(code_bg), sized: None },
-        MdLine::FenceClose => MdRow { spans: vec![], bg: Some(code_bg), sized: None },
+        MdLine::Code => MdRow { spans: md_seg_spans(segs, theme), bg: code_bg, sized: None },
+        MdLine::FenceClose => MdRow { spans: vec![], bg: code_bg, sized: None },
         MdLine::Rule => plain(vec![Span::styled("─".repeat(width), dim)]),
         MdLine::TableSep => {
             let t = raw.trim();

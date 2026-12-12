@@ -319,8 +319,13 @@ pub struct Editor {
     /// Buffer line on each screen row of the last frame (None: the second
     /// row of a big heading).
     pub(super) row_map: Vec<Option<usize>>,
-    /// Big headings were queued this frame (the cursor must be put back).
-    sized_pending: bool,
+    /// Big headings to draw once the frame (popups included) is done:
+    /// (x, y, level, text, background).
+    sized_queue: Vec<(u16, u16, u8, String, Option<Color>)>,
+    /// The big headings on screen now: (x, y, width in cells, background).
+    sized_drawn: Vec<(u16, u16, u16, Option<Color>)>,
+    /// What the screen's layout was last frame (see `needs_clear`).
+    last_layout: u64,
     /// Screen position of the editor cursor from the last frame.
     cursor_screen: Option<(u16, u16)>,
 
@@ -543,7 +548,9 @@ impl Editor {
             text_sizing: cfg.heading_sizes && crate::graphics::text_sizing_supported(),
             md_kinds: (0, Vec::new()),
             row_map: Vec::new(),
-            sized_pending: false,
+            sized_queue: Vec::new(),
+            sized_drawn: Vec::new(),
+            last_layout: 0,
             cursor_screen: None,
             run_output: String::new(),
             run_scroll: 0,

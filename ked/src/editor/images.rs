@@ -85,6 +85,48 @@ impl Editor {
     /// Take the queued kitty-graphics escapes (which already end with a cursor
     /// move) so the caller can append them to the frame and write the whole
     /// thing to the terminal at once. Called after each frame is drawn.
+    /// Escapes to write before the next frame: each big heading on screen
+    /// is taken off by blanking its whole top row. A heading is many kitty
+    /// blocks (one per character at 2x, one per chunk at 1.5x), and writing
+    /// into a block's top row clears that block, so none is left for the
+    /// frame to draw into (kitty would shift the frame's text past it).
+    pub fn take_pre_frame(&mut self) -> Vec<u8> {
+        let mut out = Vec::new();
+        for (x, y, w, bg) in std::mem::take(&mut self.sized_drawn) {
+            out.extend(format!("\x1b[{};{}H\x1b[0m", y + 1, x + 1).into_bytes());
+            if let Some((r, g, b)) = bg.and_then(color_to_rgb) {
+                out.extend(format!("\x1b[48;2;{r};{g};{b}m").into_bytes());
+            }
+            out.extend(" ".repeat(w as usize).into_bytes());
+            out.extend(b"\x1b[0m");
+        }
+        out
+    }
+
+    /// Should the next frame start from a cleared screen? When big headings
+    /// are showing and what is around them moves (a scroll, a popup, an
+    /// edit, a resize), kitty's blocks and ratatui's idea of the screen no
+    /// longer agree cell for cell; a cleared screen (inside the frame's
+    /// synchronized update, so nothing flickers) puts them back in step.
+    pub fn needs_clear(&mut self) -> bool {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        self.top.hash(&mut h);
+        std::mem::discriminant(&self.state).hash(&mut h);
+        (self.cache_w, self.cache_h, self.md_render, self.preview).hash(&mut h);
+        let end = (self.top + self.page_rows() + 1).min(self.lines.len());
+        self.lines[self.top.min(end)..end].hash(&mut h);
+        let key = h.finish();
+        let changed = key != self.last_layout;
+        self.last_layout = key;
+        let showing = !self.sized_drawn.is_empty();
+        if showing && changed {
+            self.sized_drawn.clear();
+            return true;
+        }
+        false
+    }
+
     pub fn take_graphics(&mut self) -> Vec<u8> {
         std::mem::take(&mut self.graphics_out)
     }
