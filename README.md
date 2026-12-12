@@ -2,31 +2,14 @@
 
 Personal tools built for fun.
 
-## ked
-
-A vim‑like TUI text editor written in **Rust** with ratatui/crossterm.
-
-- 53 themes, 14 syntax languages, multi‑buffer tabs
-- Fuzzy file finder, file tree with Nerd Font icons
-- Built‑in music player (mpv/afplay), PTY shell popup
-- System dashboard with CPU/MEM/BATT gauges and log tail
-- Configurable via `~/.config/ked/config.toml`
-- Cross‑platform (macOS + Linux)
-
-```sh
-cd ked && cargo build --release
-./target/release/ked [file]
-```
-
-[ked/README.md](ked/README.md)
-
----
-
-## kshell · lwp · yt-tui — moved
+## ked · kshell · lwp · yt-tui — moved
 
 These grew into projects of their own and now live in their own repos, with
 their full history:
 
+- **[ked](https://github.com/KaydenVRH/ked)** — a vim-like TUI text editor,
+  with prebuilt binaries for macOS and Linux in
+  [`binaries/`](https://github.com/KaydenVRH/ked/tree/main/binaries). Rust.
 - **[kshell](https://github.com/KaydenVRH/kshell)** — a scriptable desktop
   shell for macOS: bars, launchers, panels, a notification centre and animated
   workspaces over AeroSpace. Swift.
