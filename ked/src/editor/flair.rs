@@ -1904,7 +1904,7 @@ impl Editor {
         if row < self.top || a.width == 0 {
             return None;
         }
-        let y = a.y + (row - self.top) as u16;
+        let y = a.y + self.screen_row_of(row)? as u16;
         if y >= a.y + a.height {
             return None;
         }
@@ -2023,7 +2023,12 @@ impl Editor {
     pub(super) fn render_flair(&mut self, buf: &mut Buffer, area: Rect, gutter: u16, theme: &Theme) {
         self.flair.area = area;
         self.flair.gutter = gutter;
-        let past_end = self.lines.len().saturating_sub(self.top);
+        // The first screen row past the end of the buffer.
+        let past_end = self
+            .row_map
+            .iter()
+            .position(|r| r.is_some_and(|r| r >= self.lines.len()))
+            .unwrap_or_else(|| self.lines.len().saturating_sub(self.top));
         self.flair.eof_row = area.y.saturating_add(past_end.min(u16::MAX as usize) as u16);
         let flavor = self.flair_on();
         let cursor = self.cursor_screen;

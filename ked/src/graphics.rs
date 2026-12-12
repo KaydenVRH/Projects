@@ -56,6 +56,19 @@ impl KittyGraphics {
     }
 }
 
+/// Can headings be drawn larger with kitty's text-sizing protocol (OSC 66,
+/// kitty 0.40+)? Only in kitty itself: inside tmux the escape would have
+/// to go through passthrough without knowing where the pane is, and over
+/// ssh the terminal may be anything. `KED_TEXT_SIZING=0/1` overrides.
+pub fn text_sizing_supported() -> bool {
+    if let Ok(v) = std::env::var("KED_TEXT_SIZING") {
+        return v == "1";
+    }
+    let kitty = std::env::var_os("KITTY_WINDOW_ID").is_some()
+        || std::env::var("TERM").is_ok_and(|t| t == "xterm-kitty");
+    kitty && std::env::var_os("TMUX").is_none() && std::env::var_os("SSH_TTY").is_none()
+}
+
 /// Probe the terminal for kitty graphics + cell size, and apply env
 /// fallbacks when the queries don't answer.  Called once at startup.
 pub fn detect() -> KittyGraphics {

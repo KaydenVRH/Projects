@@ -220,6 +220,15 @@ impl Editor {
                 self.flash = Some(self.lsp_status());
             }
             // :cursorline — tint the cursor's line on/off
+            // Markdown rendered in place, or raw (to edit around it).
+            "render" | "md" => {
+                self.md_render = !self.md_render;
+                self.flash = Some(if self.md_render {
+                    "markdown rendered (the cursor's line stays raw)".into()
+                } else {
+                    "markdown raw".into()
+                });
+            }
             "cursorline" | "cul" => {
                 self.cursorline = !self.cursorline;
                 self.flash = Some(format!("cursorline {}", if self.cursorline { "on" } else { "off" }));

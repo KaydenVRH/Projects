@@ -20,7 +20,8 @@ impl Editor {
     ) {
         let mut desired: Vec<(u32, (u16, u16, u16, u16))> = Vec::new();
         for im in images {
-            let row = im.line.saturating_sub(self.top) as u16;
+            let Some(row) = self.screen_row_of(im.line) else { continue };
+            let row = row as u16;
             if row >= area.height {
                 continue;
             }

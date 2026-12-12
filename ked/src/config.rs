@@ -89,6 +89,17 @@ pub struct Config {
     #[serde(default = "default_inline_images")]
     pub inline_images: bool,
 
+    /// Show markdown rendered in place (heading bands, checkbox and bullet
+    /// icons, code blocks, tables); the cursor's line stays raw. `:render`
+    /// toggles it. Defaults to true.
+    #[serde(default = "default_inline_images")]
+    pub md_render: bool,
+
+    /// Draw `#` and `##` headings larger, with kitty's text-sizing protocol
+    /// (kitty 0.40+, not inside tmux). Defaults to true.
+    #[serde(default = "default_inline_images")]
+    pub heading_sizes: bool,
+
     /// Custom key bindings: action name → key spec (e.g. `save = "ctrl+s"`).
     /// Every action defaults to ked's built-in key; setting one replaces
     /// the built-in binding(s).  Run `:keys` for the full action list.
@@ -241,7 +252,9 @@ pub fn example() -> String {
          lsp            = true       # completion from gopls / rust-analyzer / … (:lsp)\n\
          filetree_width = 30         # file-tree panel width in columns\n\
          music_dir      = \"~/Music\"  # where Ctrl+M scans for .mp3 files\n\
-         inline_images  = true       # render ![alt](path) in .md buffers\n\n",
+         inline_images  = true       # render ![alt](path) in .md buffers\n\
+         md_render      = true       # markdown rendered in place (:render toggles)\n\
+         heading_sizes  = true       # bigger # / ## headings in kitty\n\n",
     );
     s.push_str(
         "# ── memories / reminders / journal ──────────────────────\n\

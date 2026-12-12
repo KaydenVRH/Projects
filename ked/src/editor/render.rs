@@ -181,10 +181,71 @@ impl Editor {
             Vec::new()
         };
 
+        // Markdown rendered in place: every line but the cursor's (and not
+        // while selecting, whose maths is in concealed-segment space).
+        let render_md = is_markdown && self.md_rendering() && !is_visual;
+        // Which buffer line each screen row shows: a big heading takes two.
+        let mut row_map: Vec<Option<usize>> = Vec::with_capacity(visible_lines);
+        {
+            let mut r = self.top;
+            while row_map.len() < visible_lines {
+                row_map.push(Some(r));
+                if r < self.lines.len() && self.line_rows(r) == 2 && row_map.len() < visible_lines {
+                    row_map.push(None);
+                }
+                r += 1;
+            }
+        }
+        // Big headings to draw after the frame: (x, y, level, text, bg).
+        let mut sized: Vec<(u16, u16, u8, String, Option<Color>)> = Vec::new();
+        let mut last_band: Option<Color> = None;
+
         for row in 0..visible_lines {
-            let buf_row = self.top + row;
+            // The second row of a big heading: its band, and nothing else.
+            let Some(buf_row) = row_map[row] else {
+                let bg = last_band.unwrap_or(theme.bg);
+                lines_vec.push(
+                    Line::from(vec![
+                        Span::raw(" ".repeat(gutter)),
+                        Span::raw(" ".repeat(visible_content_cols)),
+                    ])
+                    .style(Style::new().bg(bg)),
+                );
+                continue;
+            };
             let on_cursor = buf_row == self.cy && cursor_bg.is_some();
-            let row_bg = if on_cursor { cursor_bg.unwrap() } else { theme.bg };
+            // A rendered markdown line: decorations, and maybe a band.
+            let md_row = if render_md && buf_row != self.cy && buf_row < self.lines.len() {
+                let kind = self.md_kinds.1.get(buf_row).cloned().unwrap_or(MdLine::Plain);
+                let segs = self.highlight.as_ref().and_then(|h| h.md_line(buf_row)).unwrap_or(&[]);
+                Some(md_render_row(
+                    &self.lines[buf_row],
+                    segs,
+                    self.md_line_start(buf_row),
+                    &kind,
+                    &theme,
+                    self.theme.theme().bg,
+                    visible_content_cols,
+                    self.text_sizing,
+                ))
+            } else {
+                None
+            };
+            let row_bg = if on_cursor {
+                cursor_bg.unwrap()
+            } else {
+                md_row.as_ref().and_then(|r| r.bg).unwrap_or(theme.bg)
+            };
+            last_band = Some(row_bg);
+            if let Some((level, text, col)) = md_row.as_ref().and_then(|r| r.sized.clone()) {
+                sized.push((
+                    editor_area.x + gutter as u16 + col as u16 - 1,
+                    editor_area.y + row as u16,
+                    level,
+                    text,
+                    md_row.as_ref().and_then(|r| r.bg),
+                ));
+            }
             let style = Style::new().fg(theme.fg).bg(row_bg);
             let line_style = Style::new().bg(row_bg);
 
@@ -238,11 +299,15 @@ impl Editor {
             // on the cursor line, markers under the cursor are
             // revealed.
             let raw = &self.lines[buf_row];
-            let md_segs: Option<Vec<highlight::MdSeg>> = self
-                .highlight
-                .as_ref()
-                .and_then(|h| h.md_line(buf_row))
-                .map(|s| s.to_vec());
+            let md_segs: Option<Vec<highlight::MdSeg>> = if render_md && buf_row == self.cy {
+                // The cursor's line, raw.
+                None
+            } else {
+                self.highlight
+                    .as_ref()
+                    .and_then(|h| h.md_line(buf_row))
+                    .map(|s| s.to_vec())
+            };
             let md_segs = match &md_segs {
                 Some(segs) if buf_row == self.cy => {
                     let abs = self.md_line_start(buf_row) + self.cx;
@@ -250,7 +315,9 @@ impl Editor {
                 }
                 other => other.clone(),
             };
-            let highlighted = if let Some(segs) = &md_segs {
+            let highlighted = if let Some(r) = &md_row {
+                r.spans.clone()
+            } else if let Some(segs) = &md_segs {
                 md_seg_spans(segs, &theme)
             } else {
                 match &self.highlight {
@@ -373,7 +440,21 @@ impl Editor {
             // (in terminal cells), expanding tabs to spaces so the
             // frame never desynchronises.  Markdown lines clip their
             // concealed display spans by cell directly.
-            let mut line_spans = if let Some(segs) = &md_segs {
+            let mut line_spans = if let Some(r) = &md_row {
+                // Rendered: clipped by cell, from the left edge, and a band
+                // (heading, code) carried on to the right edge.
+                let mut v = vec![spans[0].clone()];
+                let body = clip_spans_cells(spans[1..].to_vec(), 0, visible_content_cols);
+                let used: usize = body.iter().map(|s| col_width(&s.content)).sum();
+                v.extend(body);
+                if let Some(bg) = r.bg.filter(|_| !on_cursor) {
+                    v.push(Span::styled(
+                        " ".repeat(visible_content_cols.saturating_sub(used)),
+                        Style::new().bg(bg),
+                    ));
+                }
+                v
+            } else if let Some(segs) = &md_segs {
                 let left_col = md_segs_col(segs, self.md_line_start(buf_row) + self.left);
                 let mut v = vec![spans[0].clone()];
                 v.extend(clip_spans_cells(
@@ -410,8 +491,18 @@ impl Editor {
         let paragraph = Paragraph::new(content)
             .style(Style::new().bg(theme.bg));
         f.render_widget(paragraph, editor_area);
+        self.row_map = row_map;
         // Queue kitty-graphics placements for the images blanked above.
         self.queue_md_images(&md_images, editor_area, gutter);
+        // And the big headings, drawn over their blank cells every frame
+        // (anything the frame wrote there has wiped them).
+        if !sized.is_empty() {
+            for (x, y, level, text, bg) in &sized {
+                let esc = md_sized_escape(*level, text, *x, *y, heading_colour(*level, &theme), *bg);
+                self.graphics_out.extend(esc);
+            }
+            self.sized_pending = true;
+        }
         } // end else (normal content)
 
         // ── 2. buffer bar ──────────────────────────────────────────
@@ -438,7 +529,7 @@ impl Editor {
             self.cursor_screen = Some((0, 0));
             f.set_cursor_position(Position::new(0, 0));
         } else if let Some(gutter) = self.gutter_width().checked_add(1) {
-            let cy_screen = (self.cy.saturating_sub(self.top)) as u16;
+            let cy_screen = self.screen_row_of(self.cy).unwrap_or(0) as u16;
             // Cursor column in cells: convert byte offsets through
             // visual widths (concealed markdown chars contribute
             // nothing) so the cursor always sits on its character.
@@ -454,6 +545,14 @@ impl Editor {
                 let cursor_y = editor_area.y + cy_screen;
                 self.cursor_screen = Some((cursor_x, cursor_y));
                 f.set_cursor_position(Position::new(cursor_x, cursor_y));
+            }
+        }
+
+        // The big headings moved the terminal's cursor: put it back where
+        // this frame left the editor's.
+        if std::mem::take(&mut self.sized_pending) {
+            if let Some((cx, cy)) = self.cursor_screen {
+                self.graphics_out.extend(format!("\x1b[{};{}H", cy + 1, cx + 1).into_bytes());
             }
         }
 

@@ -141,6 +141,20 @@ pub enum LineChange {
     Changed,
 }
 
+/// What a markdown line is, for rendering it in place.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MdLine {
+    Plain,
+    Heading(u8),
+    /// An opening fence, with its language.
+    FenceOpen(String),
+    Code,
+    FenceClose,
+    Rule,
+    TableRow,
+    TableSep,
+}
+
 /// One rendered block of the markdown preview, with the source-line
 /// range it came from (for scroll-following the cursor).
 pub struct MdChunk {
@@ -294,6 +308,19 @@ pub struct Editor {
     /// Kitty-graphics escape bytes queued by render(), flushed after
     /// the frame is drawn.
     graphics_out: Vec<u8>,
+
+    // ── markdown rendered in place ──
+    /// Render markdown in the buffer (`:render`); the cursor line stays raw.
+    pub md_render: bool,
+    /// Big `#`/`##` headings through kitty's text-sizing protocol.
+    pub text_sizing: bool,
+    /// What each line is (heading, code, table…), for the content hash.
+    md_kinds: (u64, Vec<MdLine>),
+    /// Buffer line on each screen row of the last frame (None: the second
+    /// row of a big heading).
+    pub(super) row_map: Vec<Option<usize>>,
+    /// Big headings were queued this frame (the cursor must be put back).
+    sized_pending: bool,
     /// Screen position of the editor cursor from the last frame.
     cursor_screen: Option<(u16, u16)>,
 
@@ -512,6 +539,11 @@ impl Editor {
             placed_images: HashMap::new(),
             transmitted_images: HashSet::new(),
             graphics_out: Vec::new(),
+            md_render: cfg.md_render,
+            text_sizing: cfg.heading_sizes && crate::graphics::text_sizing_supported(),
+            md_kinds: (0, Vec::new()),
+            row_map: Vec::new(),
+            sized_pending: false,
             cursor_screen: None,
             run_output: String::new(),
             run_scroll: 0,
@@ -1106,6 +1138,51 @@ impl Editor {
             let source = self.lines.join("\n");
             self.highlight = Some(highlight::Highlighter::parse(lang, &source, hash));
         }
+        // What each markdown line is, for rendering it in place.
+        if lang == highlight::Lang::Markdown {
+            let hash = hash_lines(&self.lines);
+            if self.md_kinds.0 != hash || self.md_kinds.1.len() != self.lines.len() {
+                self.md_kinds = (hash, md_line_kinds(&self.lines));
+            }
+        } else if !self.md_kinds.1.is_empty() {
+            self.md_kinds = (0, Vec::new());
+        }
+    }
+
+    /// Is markdown being rendered in place in this buffer?
+    pub(super) fn md_rendering(&self) -> bool {
+        self.md_render && !self.md_kinds.1.is_empty()
+    }
+
+    /// Screen rows a line takes: two for a big (kitty-sized) heading.
+    pub(super) fn line_rows(&self, row: usize) -> usize {
+        if self.text_sizing && self.md_rendering() {
+            if let Some(MdLine::Heading(l)) = self.md_kinds.1.get(row) {
+                if *l <= 2 {
+                    return 2;
+                }
+            }
+        }
+        1
+    }
+
+    /// The concealed display segments of a markdown line, as the cursor
+    /// sees them: none on the cursor's own line while rendering in place,
+    /// which is shown raw.
+    pub(super) fn md_segs_at(&self, row: usize) -> Option<&[highlight::MdSeg]> {
+        if self.md_rendering() && row == self.cy {
+            return None;
+        }
+        self.highlight.as_ref().and_then(|h| h.md_line(row))
+    }
+
+    /// The screen row (from the top of the text area) a buffer line was
+    /// drawn on in the last frame.
+    pub(super) fn screen_row_of(&self, row: usize) -> Option<usize> {
+        if self.row_map.is_empty() {
+            return row.checked_sub(self.top);
+        }
+        self.row_map.iter().position(|r| *r == Some(row))
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -1126,7 +1203,7 @@ impl Editor {
     /// characters (which are revealed under the cursor).
     fn display_col(&self, byte: usize) -> usize {
         if let Some(h) = &self.highlight {
-            if let Some(segs) = h.md_line(self.cy) {
+            if let Some(segs) = h.md_line(self.cy).filter(|_| !(self.md_rendering())) {
                 if !segs.is_empty() {
                     let abs = self.md_line_start(self.cy) + byte;
                     let effective = md_cursor_segs(segs, abs);
@@ -1160,8 +1237,23 @@ impl Editor {
         if self.cy < self.top + off {
             self.top = self.cy.saturating_sub(off);
         }
-        if self.cy + off >= self.top + page_lines {
-            self.top = (self.cy + off + 1).saturating_sub(page_lines);
+        // The lowest top that still shows the cursor and `off` lines under
+        // it, counting big headings as two rows.
+        // (Past the end counts as one row each, as before.)
+        let target = self.cy + off;
+        let mut lowest = target + 1;
+        let mut used = 0usize;
+        while lowest > 0 {
+            let h = self.line_rows(lowest - 1);
+            if used + h > page_lines {
+                break;
+            }
+            used += h;
+            lowest -= 1;
+        }
+        let lowest = lowest.min(self.cy);
+        if self.top < lowest {
+            self.top = lowest;
         }
         let max_top = self.lines.len().saturating_sub(1);
         self.top = self.top.min(max_top);
@@ -1185,7 +1277,7 @@ impl Editor {
         } else if cx_col >= left_col + visible_cols {
             let target = cx_col.saturating_sub(visible_cols) + 1;
             self.left = if let Some(segs) =
-                self.highlight.as_ref().and_then(|h| h.md_line(self.cy))
+                self.md_segs_at(self.cy)
             {
                 if segs.is_empty() {
                     byte_at_col(line, target)
@@ -1234,7 +1326,7 @@ impl Editor {
     /// If `next` lands strictly inside a concealed (width-changing)
     /// markdown segment, jump past it instead.
     fn skip_concealed_right(&self, next: usize) -> usize {
-        if let Some(segs) = self.highlight.as_ref().and_then(|h| h.md_line(self.cy)) {
+        if let Some(segs) = self.md_segs_at(self.cy) {
             for s in segs {
                 if s.display != s.raw && s.start < next && next < s.end {
                     return s.end;
@@ -1245,7 +1337,7 @@ impl Editor {
     }
 
     fn skip_concealed_left(&self, next: usize) -> usize {
-        if let Some(segs) = self.highlight.as_ref().and_then(|h| h.md_line(self.cy)) {
+        if let Some(segs) = self.md_segs_at(self.cy) {
             for s in segs {
                 if s.display != s.raw && s.start < next && next < s.end {
                     return s.start;

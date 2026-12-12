@@ -397,6 +397,7 @@ impl Editor {
             Line::from("  :s/old/new/gi  :%s/…  :a,bs/…   regex, $1 or & in the replacement"),
             Line::from("  :flair toggles the flagship themes' animations (stark arcane neon eclipse abyss forge frost phosphor sakura tempest obsidian)"),
             Line::from("  :frame toggles the editor's panel · :cursorline (:cul) the cursor's line tint"),
+            Line::from("  :render shows markdown rendered in place or raw (the cursor's line is always raw)"),
             Line::from(""),
             Line::from(Span::styled("Buffers & Files", theme.keyword)),
             Line::from(format!(

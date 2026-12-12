@@ -311,37 +311,39 @@ pub(super) fn md_delimited_inner(node: tree_sitter::Node, text: &str) -> String 
     }
 }
 
-/// Map markdown display segments to styled spans for one line.
-pub(super) fn md_seg_spans(segs: &[highlight::MdSeg], theme: &Theme) -> Vec<Span<'static>> {
+/// The style of one kind of markdown display segment.
+pub(super) fn md_seg_style(kind: highlight::MdSegKind, theme: &Theme) -> Style {
     let fg = Style::new().fg(theme.fg);
     let dim = Style::new().fg(theme.comment.fg.unwrap_or(theme.fg));
+    match kind {
+        highlight::MdSegKind::Plain => fg,
+        highlight::MdSegKind::Heading(1) => {
+            fg.fg(theme.keyword.fg.unwrap_or(theme.fg)).add_modifier(Modifier::BOLD)
+        }
+        highlight::MdSegKind::Heading(2) => {
+            fg.fg(theme.rstype.fg.unwrap_or(theme.fg)).add_modifier(Modifier::BOLD)
+        }
+        highlight::MdSegKind::Heading(3) => {
+            fg.fg(theme.builtin.fg.unwrap_or(theme.fg)).add_modifier(Modifier::BOLD)
+        }
+        highlight::MdSegKind::Heading(_) => fg.add_modifier(Modifier::BOLD),
+        highlight::MdSegKind::Strong => fg.add_modifier(Modifier::BOLD),
+        highlight::MdSegKind::Emph => fg.add_modifier(Modifier::ITALIC),
+        highlight::MdSegKind::Code => theme.string,
+        highlight::MdSegKind::Link => fg
+            .fg(theme.builtin.fg.unwrap_or(theme.fg))
+            .add_modifier(Modifier::UNDERLINED),
+        highlight::MdSegKind::Bullet => fg.fg(theme.builtin.fg.unwrap_or(theme.fg)),
+        highlight::MdSegKind::QuoteMark => dim,
+        highlight::MdSegKind::Fence => dim,
+        highlight::MdSegKind::FenceInfo => fg.fg(theme.builtin.fg.unwrap_or(theme.fg)),
+    }
+}
+
+/// Map markdown display segments to styled spans for one line.
+pub(super) fn md_seg_spans(segs: &[highlight::MdSeg], theme: &Theme) -> Vec<Span<'static>> {
     segs.iter()
-        .map(|s| {
-            let style = match s.kind {
-                highlight::MdSegKind::Plain => fg,
-                highlight::MdSegKind::Heading(1) => {
-                    fg.fg(theme.keyword.fg.unwrap_or(theme.fg)).add_modifier(Modifier::BOLD)
-                }
-                highlight::MdSegKind::Heading(2) => {
-                    fg.fg(theme.rstype.fg.unwrap_or(theme.fg)).add_modifier(Modifier::BOLD)
-                }
-                highlight::MdSegKind::Heading(3) => {
-                    fg.fg(theme.builtin.fg.unwrap_or(theme.fg)).add_modifier(Modifier::BOLD)
-                }
-                highlight::MdSegKind::Heading(_) => fg.add_modifier(Modifier::BOLD),
-                highlight::MdSegKind::Strong => fg.add_modifier(Modifier::BOLD),
-                highlight::MdSegKind::Emph => fg.add_modifier(Modifier::ITALIC),
-                highlight::MdSegKind::Code => theme.string,
-                highlight::MdSegKind::Link => fg
-                    .fg(theme.builtin.fg.unwrap_or(theme.fg))
-                    .add_modifier(Modifier::UNDERLINED),
-                highlight::MdSegKind::Bullet => fg.fg(theme.builtin.fg.unwrap_or(theme.fg)),
-                highlight::MdSegKind::QuoteMark => dim,
-                highlight::MdSegKind::Fence => dim,
-                highlight::MdSegKind::FenceInfo => fg.fg(theme.builtin.fg.unwrap_or(theme.fg)),
-            };
-            Span::styled(s.display.clone(), style)
-        })
+        .map(|s| Span::styled(s.display.clone(), md_seg_style(s.kind, theme)))
         .collect()
 }
 
@@ -420,4 +422,364 @@ pub(super) fn md_segs_display_byte(segs: &[highlight::MdSeg], byte: usize) -> us
         }
     }
     n
+}
+
+
+// ── markdown rendered in place ───────────────────────────────────
+//
+// Like render-markdown.nvim: every line but the cursor's is drawn
+// rendered (heading bands and icons, checkbox and bullet icons, code
+// blocks, quotes, rules, table borders); the cursor's line is raw, so
+// editing never happens around an icon. With kitty's text-sizing protocol
+// `#` and `##` headings are drawn bigger, over two rows.
+
+/// What each line of a markdown buffer is.
+pub(super) fn md_line_kinds(lines: &[String]) -> Vec<MdLine> {
+    let mut out = Vec::with_capacity(lines.len());
+    let mut fence: Option<String> = None;
+    for (i, l) in lines.iter().enumerate() {
+        let t = l.trim_start();
+        if let Some(f) = &fence {
+            if t.starts_with(f.as_str()) {
+                out.push(MdLine::FenceClose);
+                fence = None;
+            } else {
+                out.push(MdLine::Code);
+            }
+            continue;
+        }
+        if t.starts_with("```") || t.starts_with("~~~") {
+            fence = Some(t[..3].to_string());
+            out.push(MdLine::FenceOpen(t[3..].trim().to_string()));
+            continue;
+        }
+        let hashes = t.chars().take_while(|c| *c == '#').count();
+        if (1..=6).contains(&hashes) && (t.len() == hashes || t[hashes..].starts_with(' ')) && l.len() == t.len() {
+            out.push(MdLine::Heading(hashes as u8));
+            continue;
+        }
+        let marks: String = t.chars().filter(|c| !c.is_whitespace()).collect();
+        let prev_blank = i == 0 || lines[i - 1].trim().is_empty();
+        if marks.len() >= 3
+            && prev_blank
+            && (marks.chars().all(|c| c == '-') || marks.chars().all(|c| c == '*') || marks.chars().all(|c| c == '_'))
+        {
+            out.push(MdLine::Rule);
+            continue;
+        }
+        if t.starts_with('|') {
+            let sep = t.chars().all(|c| matches!(c, '|' | '-' | ':' | ' ')) && t.contains('-');
+            out.push(if sep { MdLine::TableSep } else { MdLine::TableRow });
+            continue;
+        }
+        out.push(MdLine::Plain);
+    }
+    out
+}
+
+/// One line, rendered.
+pub(super) struct MdRow {
+    pub spans: Vec<Span<'static>>,
+    /// A background across the whole row (heading bands, code blocks).
+    pub bg: Option<Color>,
+    /// A big heading, drawn after the frame with OSC 66: (level, text,
+    /// content column it starts at).
+    pub sized: Option<(u8, String, usize)>,
+}
+
+/// org-bullets' marks, one per level (plain Unicode, in every font).
+const HEADING_ICONS: [&str; 6] = ["◉ ", "○ ", "✸ ", "✿ ", "◆ ", "◇ "];
+const CHECK_OPEN: &str = "\u{F0131} ";
+const CHECK_DONE: &str = "\u{F0C52} ";
+const BULLETS: [&str; 4] = ["● ", "○ ", "◆ ", "◇ "];
+
+pub(super) fn heading_colour(level: u8, theme: &Theme) -> Color {
+    match level {
+        1 => theme.keyword.fg,
+        2 => theme.rstype.fg,
+        3 => theme.builtin.fg,
+        _ => theme.function.fg,
+    }
+    .unwrap_or(theme.fg)
+}
+
+/// How many columns a big heading's text takes (h1 2×, h2 1.5×).
+pub(super) fn sized_cols(level: u8, text: &str) -> usize {
+    if level == 1 {
+        return 2 * col_width(text);
+    }
+    sized_chunks(text).iter().map(|(_, w)| 2 * w).sum()
+}
+
+/// h2's text in chunks of about four columns, each with the `w` that fits
+/// it at 1.5× in a 2-row block (`s * w` columns wide).
+fn sized_chunks(text: &str) -> Vec<(String, usize)> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut cw = 0usize;
+    for ch in text.chars() {
+        cur.push(ch);
+        cw += char_width(ch);
+        if cw >= 4 {
+            out.push((std::mem::take(&mut cur), (3 * cw).div_ceil(4)));
+            cw = 0;
+        }
+    }
+    if !cur.is_empty() {
+        out.push((cur, (3 * cw).div_ceil(4).max(1)));
+    }
+    out
+}
+
+/// The escapes that draw a big heading at (x, y) (0-based screen cells).
+pub(super) fn md_sized_escape(level: u8, text: &str, x: u16, y: u16, fg: Color, bg: Option<Color>) -> Vec<u8> {
+    let mut out = format!("\x1b[{};{}H\x1b[0;1", y + 1, x + 1);
+    if let Some((r, g, b)) = color_to_rgb(fg) {
+        out.push_str(&format!(";38;2;{r};{g};{b}"));
+    }
+    if let Some((r, g, b)) = bg.and_then(color_to_rgb) {
+        out.push_str(&format!(";48;2;{r};{g};{b}"));
+    }
+    out.push('m');
+    let safe: String = text.chars().filter(|c| !c.is_control()).collect();
+    if level == 1 {
+        out.push_str(&format!("\x1b]66;s=2;{safe}\x1b\\"));
+    } else {
+        for (chunk, w) in sized_chunks(&safe) {
+            out.push_str(&format!("\x1b]66;s=2:n=3:d=4:v=2:w={w};{chunk}\x1b\\"));
+        }
+    }
+    out.push_str("\x1b[0m");
+    out.into_bytes()
+}
+
+/// `- [ ] ` / `  * [x] `: (byte length of the prefix, checked, depth).
+fn checkbox_prefix(raw: &str) -> Option<(usize, bool, usize)> {
+    let t = raw.trim_start_matches([' ', '\t']);
+    let indent = raw.len() - t.len();
+    let b = t.as_bytes();
+    if b.len() < 5 || !matches!(b[0], b'-' | b'*' | b'+') || b[1] != b' ' || b[2] != b'[' || b[4] != b']' {
+        return None;
+    }
+    let checked = match b[3] {
+        b' ' => false,
+        b'x' | b'X' => true,
+        _ => return None,
+    };
+    if b.len() > 5 && b[5] != b' ' {
+        return None;
+    }
+    Some((indent + 5 + usize::from(b.len() > 5), checked, indent / 2))
+}
+
+/// The spans of the line from raw byte `cut` (absolute) on.
+fn segs_after(segs: &[highlight::MdSeg], cut: usize, theme: &Theme) -> Vec<Span<'static>> {
+    let mut out = Vec::new();
+    for s in segs {
+        if s.end <= cut {
+            continue;
+        }
+        let style = md_seg_style(s.kind, theme);
+        if s.start >= cut {
+            out.push(Span::styled(s.display.clone(), style));
+        } else if s.display == s.raw {
+            let from = s.display.floor_char_boundary(cut - s.start);
+            out.push(Span::styled(s.display[from..].to_string(), style));
+        }
+    }
+    out
+}
+
+/// recall's marks on a task line: its id (`^k3f9`) and tick time
+/// (`✓2026-12-10T14:02`) are hidden, its time (`@2026-12-15 09:00`,
+/// `@weekly`) is lit.
+fn tidy_task(spans: Vec<Span<'static>>, when: Style) -> Vec<Span<'static>> {
+    // The segments split words at punctuation (`^`, `k3f9`): join runs of
+    // one style first, so each mark is one word.
+    let mut merged: Vec<Span<'static>> = Vec::new();
+    for s in spans {
+        match merged.last_mut() {
+            Some(last) if last.style == s.style => {
+                let joined = format!("{}{}", last.content, s.content);
+                last.content = joined.into();
+            }
+            _ => merged.push(s),
+        }
+    }
+    let spans = merged;
+    let mut out: Vec<Span<'static>> = Vec::new();
+    let mut after_date = false;
+    for s in spans {
+        let mut buf = String::new();
+        for (k, word) in s.content.split(' ').enumerate() {
+            let sep = if k > 0 { " " } else { "" };
+            let id = word.strip_prefix('^').is_some_and(|x| {
+                (3..=16).contains(&x.len()) && x.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+            });
+            let tick = word.starts_with('✓');
+            let is_time = after_date && word.len() == 5 && word.as_bytes().get(2) == Some(&b':');
+            if id || tick {
+                buf.push_str(sep.trim());
+                after_date = false;
+                continue;
+            }
+            if word.starts_with('@') || is_time {
+                buf.push_str(sep);
+                if !buf.is_empty() {
+                    out.push(Span::styled(std::mem::take(&mut buf), s.style));
+                }
+                out.push(Span::styled(word.to_string(), when));
+                after_date = word.starts_with('@') && word.len() == 11;
+                continue;
+            }
+            after_date = false;
+            buf.push_str(sep);
+            buf.push_str(word);
+        }
+        if !buf.is_empty() {
+            out.push(Span::styled(buf, s.style));
+        }
+    }
+    // Trailing spaces left by hidden marks.
+    while let Some(last) = out.last_mut() {
+        let t = last.content.trim_end().to_string();
+        if t.is_empty() {
+            out.pop();
+        } else {
+            last.content = t.into();
+            break;
+        }
+    }
+    out
+}
+
+/// Render one (non-cursor) markdown line. `base_bg` is the theme's real
+/// background, to tint bands from.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn md_render_row(
+    raw: &str,
+    segs: &[highlight::MdSeg],
+    line_start: usize,
+    kind: &MdLine,
+    theme: &Theme,
+    base_bg: Color,
+    width: usize,
+    sizing: bool,
+) -> MdRow {
+    let dim = Style::new().fg(theme.comment.fg.unwrap_or(theme.fg));
+    let edge = Style::new().fg(blend_colors(theme.border, theme.fg, 0.0, 0.25));
+    let accent = theme.keyword.fg.unwrap_or(theme.fg);
+    let code_bg = blend_colors(base_bg, theme.fg, 0.0, 0.06);
+    let plain = |spans| MdRow { spans, bg: None, sized: None };
+    match kind {
+        MdLine::Heading(level) => {
+            let colour = heading_colour(*level, theme);
+            let band = blend_colors(base_bg, colour, 0.0, 0.14);
+            let text: String = segs.iter().map(|s| s.display.as_str()).collect::<String>().trim().to_string();
+            let icon = Span::styled(
+                HEADING_ICONS[(*level as usize - 1).min(5)],
+                Style::new().fg(colour).add_modifier(Modifier::BOLD),
+            );
+            if sizing && *level <= 2 {
+                // Fit what fits; the rest of the row is the band.
+                let room = width.saturating_sub(3);
+                let mut shown = String::new();
+                for ch in text.chars() {
+                    let mut next = shown.clone();
+                    next.push(ch);
+                    if sized_cols(*level, &next) > room {
+                        break;
+                    }
+                    shown = next;
+                }
+                let cols = sized_cols(*level, &shown);
+                return MdRow {
+                    spans: vec![icon, Span::raw(" ".repeat(cols + 1))],
+                    bg: Some(band),
+                    sized: Some((*level, shown, 3)),
+                };
+            }
+            let mut spans = vec![icon];
+            let style = Style::new().fg(colour).add_modifier(Modifier::BOLD);
+            for s in segs {
+                if !s.display.is_empty() {
+                    spans.push(Span::styled(s.display.clone(), md_seg_style(s.kind, theme).patch(style)));
+                }
+            }
+            MdRow { spans, bg: Some(band), sized: None }
+        }
+        MdLine::FenceOpen(lang) => MdRow {
+            spans: vec![Span::styled(
+                format!(" \u{F0169} {}", if lang.is_empty() { "code" } else { lang.as_str() }),
+                dim.add_modifier(Modifier::ITALIC),
+            )],
+            bg: Some(code_bg),
+            sized: None,
+        },
+        MdLine::Code => MdRow { spans: md_seg_spans(segs, theme), bg: Some(code_bg), sized: None },
+        MdLine::FenceClose => MdRow { spans: vec![], bg: Some(code_bg), sized: None },
+        MdLine::Rule => plain(vec![Span::styled("─".repeat(width), dim)]),
+        MdLine::TableSep => {
+            let t = raw.trim();
+            let last = t.char_indices().filter(|(_, c)| *c == '|').map(|(i, _)| i).last();
+            let mut out = " ".repeat(raw.len() - raw.trim_start().len());
+            for (i, c) in t.char_indices() {
+                out.push(match c {
+                    '|' if i == 0 => '├',
+                    '|' if Some(i) == last => '┤',
+                    '|' => '┼',
+                    _ => '─',
+                });
+            }
+            plain(vec![Span::styled(out, edge)])
+        }
+        MdLine::TableRow => {
+            let mut out = Vec::new();
+            for sp in md_seg_spans(segs, theme) {
+                let mut buf = String::new();
+                for ch in sp.content.chars() {
+                    if ch == '|' {
+                        if !buf.is_empty() {
+                            out.push(Span::styled(std::mem::take(&mut buf), sp.style));
+                        }
+                        out.push(Span::styled("│", edge));
+                    } else {
+                        buf.push(ch);
+                    }
+                }
+                if !buf.is_empty() {
+                    out.push(Span::styled(buf, sp.style));
+                }
+            }
+            plain(out)
+        }
+        MdLine::Plain => {
+            if let Some((len, checked, depth)) = checkbox_prefix(raw) {
+                let icon_style = if checked { dim } else { Style::new().fg(accent) };
+                let mut spans = vec![
+                    Span::raw("  ".repeat(depth)),
+                    Span::styled(if checked { CHECK_DONE } else { CHECK_OPEN }, icon_style),
+                ];
+                let when = Style::new().fg(theme.string.fg.unwrap_or(accent));
+                let mut rest = tidy_task(segs_after(segs, line_start + len, theme), when);
+                if checked {
+                    for s in rest.iter_mut() {
+                        s.style = s.style.patch(dim).add_modifier(Modifier::CROSSED_OUT);
+                    }
+                }
+                spans.extend(rest);
+                return plain(spans);
+            }
+            let mut spans = md_seg_spans(segs, theme);
+            let depth = (raw.len() - raw.trim_start().len()) / 2;
+            for s in spans.iter_mut() {
+                if s.content == "• " {
+                    *s = Span::styled(BULLETS[depth % 4], s.style);
+                } else if s.content == "│ " && s.style == dim {
+                    *s = Span::styled("▋ ", Style::new().fg(accent));
+                }
+            }
+            plain(spans)
+        }
+    }
 }

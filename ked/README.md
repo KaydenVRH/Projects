@@ -137,6 +137,14 @@ all in the alternate screen.
   edge.  Off by default.  The top bar shows the buffers as pills, the
   status bar a rounded mode pill and the file's language, and every popup
   and the file tree share the same frame
+- **Markdown rendered in place** — like render-markdown.nvim: headings
+  get a band and an org-style mark (◉ ○ ✸ ✿), and in kitty `#` and `##`
+  are drawn **bigger** (2× and 1.5×, kitty's text-sizing protocol); tasks
+  show ☐/☑ (done ones struck through, recall's `^id` and tick times
+  hidden), bullets ● ○ ◆, quotes a bar, code blocks a full-width block
+  with their language, tables borders, rules a line.  The cursor's line is
+  always raw, so you edit the real text; `:render` switches the whole
+  buffer between rendered and raw (`md_render`, `heading_sizes`)
 - **Cursor line** — the cursor's line is softly tinted and its number
   lit, even on a transparent background (`:cursorline`, `cursorline`)
 - **Scroll context** — `scrolloff = 3` keeps lines in view above and
@@ -372,6 +380,7 @@ is just a newline.)
 | `:flair` | flagship-theme animations on / off |
 | `:frame` | the editor's titled panel on / off |
 | `:cursorline` (`:cul`) | tint the cursor's line on / off |
+| `:render` (`:md`) | markdown rendered in place / raw |
 | `:lsp`, `:lsp on`/`off` | language-server status, completion on / off |
 | `:s/old/new/[gi]`, `:%s/…`, `:a,bs/…` | substitute (regex) |
 | `:sys` | system dashboard |

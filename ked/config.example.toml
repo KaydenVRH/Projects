@@ -37,6 +37,8 @@ lsp            = true       # completion from gopls / rust-analyzer / … (:lsp)
 filetree_width = 30         # file-tree panel width in columns
 music_dir      = "~/Music"  # where Ctrl+M scans for .mp3 files
 inline_images  = true       # render ![alt](path) in .md buffers
+md_render      = true       # markdown rendered in place (:render toggles)
+heading_sizes  = true       # bigger # / ## headings in kitty (text sizing)
 
 # ── memories / reminders / journal ──────────────────────
 [memories]

@@ -835,3 +835,134 @@ fn frame_command_toggles_the_panel() {
     let _ = ed.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
     assert!(!ed.frame);
 }
+
+// ── markdown rendered in place ───────────────────────────────────
+
+fn md_editor(lines: &[&str], sizing: bool) -> Editor {
+    let cfg = crate::config::Config::default();
+    let mut ed = Editor::new(None, &cfg).unwrap();
+    ed.filename = Some("notes.md".to_string());
+    ed.lines = lines.iter().map(|s| s.to_string()).collect();
+    ed.md_render = true;
+    ed.text_sizing = sizing;
+    ed
+}
+
+fn screen_rows(term: &ratatui::Terminal<ratatui::backend::TestBackend>) -> Vec<String> {
+    let buf = term.backend().buffer();
+    (0..buf.area.height)
+        .map(|y| (0..buf.area.width).map(|x| buf[(x, y)].symbol()).collect::<String>())
+        .collect()
+}
+
+#[test]
+fn markdown_line_kinds() {
+    let lines: Vec<String> = [
+        "# Title", "", "para", "---", "", "---", "```rust", "# not a heading", "```",
+        "| a | b |", "|---|---|", "| 1 | 2 |", "  # indented is not a heading",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    let k = md_line_kinds(&lines);
+    assert_eq!(k[0], MdLine::Heading(1));
+    assert_eq!(k[3], MdLine::Plain, "--- under a paragraph is a setext underline, not a rule");
+    assert_eq!(k[5], MdLine::Rule);
+    assert_eq!(k[6], MdLine::FenceOpen("rust".into()));
+    assert_eq!(k[7], MdLine::Code);
+    assert_eq!(k[8], MdLine::FenceClose);
+    assert_eq!((k[9].clone(), k[10].clone(), k[11].clone()), (MdLine::TableRow, MdLine::TableSep, MdLine::TableRow));
+    assert_eq!(k[12], MdLine::Plain);
+}
+
+#[test]
+fn tasks_render_with_icons_and_without_recall_marks() {
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
+    let mut ed = md_editor(
+        &[
+            "intro",
+            "- [ ] call IT about the image !2 @2026-12-15 09:00 ^k3f9",
+            "- [x] order chargers @2026-12-10 09:00 ✓2026-12-10T14:02 ^m8q0",
+            "- plain bullet",
+            "  - nested",
+            "> a quote",
+        ],
+        false,
+    );
+    let mut term = Terminal::new(TestBackend::new(90, 12)).unwrap();
+    term.draw(|f| ed.render(f)).unwrap();
+    let rows = screen_rows(&term);
+    let all = rows.join("\n");
+    // The cursor sits on line 1 ("intro"); everything below is rendered.
+    assert!(all.contains("\u{F0131} call IT about the image !2 @2026-12-15 09:00"), "{all}");
+    assert!(!all.contains("^k3f9") && !all.contains("^m8q0") && !all.contains('✓'), "{all}");
+    assert!(all.contains("\u{F0C52} order chargers"), "{all}");
+    assert!(all.contains("● plain bullet") && all.contains("○ nested"), "{all}");
+    assert!(all.contains("▋ a quote"), "{all}");
+    // The checked task is struck through.
+    let buf = term.backend().buffer();
+    let y = rows.iter().position(|r| r.contains("order chargers")).unwrap() as u16;
+    let x = rows[y as usize].find("order").map(|b| rows[y as usize][..b].chars().count()).unwrap() as u16;
+    assert!(buf[(x, y)].modifier.contains(Modifier::CROSSED_OUT));
+
+    // On the cursor's line the raw text is back, to edit.
+    ed.cy = 1;
+    term.draw(|f| ed.render(f)).unwrap();
+    let all = screen_rows(&term).join("\n");
+    assert!(all.contains("- [ ] call IT about the image !2 @2026-12-15 09:00 ^k3f9"), "{all}");
+    // :render off shows the old concealed view everywhere.
+    ed.md_render = false;
+    term.draw(|f| ed.render(f)).unwrap();
+    let all = screen_rows(&term).join("\n");
+    assert!(!all.contains('\u{F0C52}'), "{all}");
+}
+
+#[test]
+fn big_headings_take_two_rows_and_scrolling_counts_them() {
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
+    let mut lines = vec!["intro", "# Big title", "text under it", "## Second", "more"];
+    let filler: Vec<String> = (0..40).map(|i| format!("line {i}")).collect();
+    lines.extend(filler.iter().map(|s| s.as_str()));
+    let mut ed = md_editor(&lines, true);
+    let mut term = Terminal::new(TestBackend::new(80, 16)).unwrap();
+    term.draw(|f| ed.render(f)).unwrap();
+    assert_eq!(ed.line_rows(1), 2);
+    assert_eq!(ed.line_rows(3), 2);
+    assert_eq!(ed.line_rows(2), 1);
+    assert_eq!(&ed.row_map[..6], &[Some(0), Some(1), None, Some(2), Some(3), None]);
+    // The heading text itself is drawn with OSC 66, not into the cells.
+    let out = String::from_utf8_lossy(&ed.take_graphics()).to_string();
+    assert!(out.contains("\x1b]66;s=2;Big title\x1b\\"), "{out:?}");
+    assert!(out.contains("\x1b]66;s=2:n=3:d=4:v=2:w=3;Seco\x1b\\"), "{out:?}");
+    assert!(!screen_rows(&term).join("\n").contains("Big title"));
+    // And the cursor is put back afterwards.
+    assert!(out.ends_with(&format!("\x1b[{};{}H", ed.cursor_screen.unwrap().1 + 1, ed.cursor_screen.unwrap().0 + 1)));
+
+    // Going down, the cursor stays in view though the headings take more rows.
+    let page = ed.page_rows();
+    ed.cy = 20;
+    ed.clamp_scroll();
+    term.draw(|f| ed.render(f)).unwrap();
+    let at = ed.screen_row_of(20).expect("the cursor's line is on screen");
+    assert!(at < page, "cursor row {at} of {page}");
+    // Back to the top: the heading's own line shows raw when the cursor is on it.
+    ed.cy = 1;
+    ed.top = 0;
+    term.draw(|f| ed.render(f)).unwrap();
+    assert!(screen_rows(&term).join("\n").contains("# Big title"));
+    assert_eq!(ed.screen_row_of(2), Some(3), "it still takes two rows");
+}
+
+#[test]
+fn render_command_toggles() {
+    let mut ed = md_editor(&["# x"], false);
+    let _ = ed.handle_key(KeyEvent::new(KeyCode::Char(':'), KeyModifiers::NONE));
+    for ch in "render".chars() {
+        let _ = ed.handle_key(KeyEvent::new(KeyCode::Char(ch), KeyModifiers::NONE));
+    }
+    let _ = ed.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+    assert!(!ed.md_render);
+}
+
