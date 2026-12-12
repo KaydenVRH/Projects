@@ -35,7 +35,7 @@ their full history:
 - **[yt-tui](https://github.com/KaydenVRH/yt-tui)** — search and watch
   YouTube in the terminal, with real video. Rust.
 
-Their working copies still sit in this folder, ignored by this repo.
+Their working copies live beside this repo in `~/programs`.
 
 ---
 

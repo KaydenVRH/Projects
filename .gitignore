@@ -15,12 +15,12 @@ target/
 # absolute path, so it only means something on this machine.
 /lwp/lwp
 
-# Projects that moved to their own repos; their working copies live here.
-/kshell/
-/lwp-rust/
-/yt-tui/
-/netsight/
-
-# The Homebrew tap: its own repo too.
-/homebrew-tap/
-/recall/
+# Projects that moved to their own repos and up to ~/programs (2026-12-12).
+# What's left here are links to them, for anything still using the old paths;
+# they can go once nothing does.
+/kshell
+/lwp-rust
+/yt-tui
+/netsight
+/homebrew-tap
+/recall
